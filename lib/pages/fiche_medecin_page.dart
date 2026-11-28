@@ -937,7 +937,7 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
     );
   }
 
-  /// « Ouvrir une conversation » (messagerie avec ce praticien), aligne a gauche.
+  /// « Écrire au médecin » (messagerie avec ce praticien), aligne a gauche.
   Widget _boutonConversation() {
     return SizedBox(
       width: double.infinity,
@@ -950,7 +950,9 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             : const Icon(Icons.chat_bubble_outline),
-        label: Text(t('Ouvrir une conversation', 'بدء محادثة')),
+        label: Text(_conversationEnCours
+            ? t('Ouverture…', 'جارٍ الفتح…')
+            : t('Écrire au médecin', 'مراسلة الطبيب')),
       ),
     );
   }

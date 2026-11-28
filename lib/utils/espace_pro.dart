@@ -76,7 +76,7 @@ bool peutUtiliserMessagerie(Set<String> roles) =>
     roles.contains('MEDECIN') ||
     !(roles.contains('SECRETAIRE') || roles.contains('PHARMACIE'));
 
-/// Vrai si la fiche d'un praticien ne propose pas « Ouvrir une conversation », comme le site
+/// Vrai si la fiche d'un praticien ne propose pas « Écrire au médecin », comme le site
 /// (`messagerieReservee`) : un compte medecin, secretaire, pharmacie ou administrateur n'est pas
 /// un patient. Roles inconnus (hors connexion) : le bouton reste affiche.
 bool messagerieReserveeAuxPatients(Set<String> roles) =>

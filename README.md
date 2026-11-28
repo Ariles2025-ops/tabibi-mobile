@@ -281,7 +281,7 @@ Simulateur iOS en developpement : `flutter run --dart-define=TABIBI_API_URL=http
   a gauche pour ceux du praticien, contenu puis date ; champ de saisie (2000 caracteres au plus) et
   bouton « Envoyer » desactive tant que le texte est vide ; `POST /api/conversations/{id}/messages`
   puis rechargement du fil, un 400 (contenu vide ou trop long) est affiche tel quel.
-- Fiche medecin : bouton « Ouvrir une conversation » (`POST /api/conversations`, connexion Keycloak a
+- Fiche medecin : bouton « Écrire au médecin » (`POST /api/conversations`, connexion Keycloak a
   la volee si necessaire) qui ouvre le fil ; en cas de 403, « Vous devez avoir un rendez-vous avec ce
   médecin pour lui écrire. ».
 - Accueil : entree « Messagerie » a cote de « Notifications (n) » et « Teleconsultations ».

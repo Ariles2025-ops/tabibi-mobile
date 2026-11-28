@@ -1455,9 +1455,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Ouvrir une conversation'), findsOneWidget);
+    expect(find.text('Écrire au médecin'), findsOneWidget);
 
-    await tester.tap(find.text('Ouvrir une conversation'));
+    await tester.tap(find.text('Écrire au médecin'));
     await tester.pumpAndSettle();
     expect(find.text('Bonjour docteur, mieux merci.'), findsOneWidget);
     expect(find.text('Envoyer'), findsOneWidget);
@@ -1473,7 +1473,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Ouvrir une conversation'), findsNothing);
+    expect(find.text('Écrire au médecin'), findsNothing);
     expect(find.text('La messagerie est réservée aux patients.'), findsOneWidget);
   });
 
@@ -1488,7 +1488,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ouvrir une conversation'));
+    await tester.tap(find.text('Écrire au médecin'));
     await tester.pumpAndSettle();
     expect(find.text(messageConversationRefusee), findsOneWidget);
     expect(find.text('Envoyer'), findsNothing);
