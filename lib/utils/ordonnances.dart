@@ -16,6 +16,13 @@ String dateEmission(Map<String, dynamic> ordonnance) {
       : t('date inconnue', 'تاريخ غير معروف');
 }
 
+/// Texte d'une ligne ou d'un code d'ordonnance ; « - » si absent ou vide, comme le site
+/// (jamais « Posologie : » seul ni « null »).
+String texteOuTiret(Object? valeur) {
+  final s = valeur?.toString().trim() ?? '';
+  return s.isEmpty ? '-' : s;
+}
+
 /// Lignes de l'ordonnance : {medicament, posologie, duree} ; liste vide si absentes.
 List<Map<String, dynamic>> lignesOrdonnance(Map<String, dynamic> ordonnance) {
   final Object? lignes = ordonnance['lignes'];
