@@ -153,7 +153,7 @@ class _MesOrdonnancesPageState extends State<MesOrdonnancesPage> {
             children: [
               if (_noms[identifiant(o['medecinId'])] != null)
                 Text(_noms[identifiant(o['medecinId'])]!),
-              Text('${t('Code', 'الرمز')} ${o['codeVerification'] ?? '-'} · ${libelleStatut(o['statut'])}'
+              Text('${t('Code', 'الرمز')} ${texteOuTiret(o['codeVerification'])} · ${libelleStatut(o['statut'])}'
                   '${infoStatutOrdonnance(o) == null ? '' : '\n${infoStatutOrdonnance(o)}'}'),
             ],
           ),

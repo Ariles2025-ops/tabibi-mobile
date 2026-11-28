@@ -132,4 +132,12 @@ void main() {
     expect(nomMedecinOrdonnance(null), 'Votre médecin');
     expect(nomMedecinOrdonnance('   '), 'Votre médecin');
   });
+
+  test('texteOuTiret : « - » pour une valeur absente ou vide, comme le site', () {
+    expect(texteOuTiret('1 comprimé matin et soir'), '1 comprimé matin et soir');
+    expect(texteOuTiret('  7 jours '), '7 jours');
+    expect(texteOuTiret(''), '-');
+    expect(texteOuTiret('   '), '-');
+    expect(texteOuTiret(null), '-');
+  });
 }
