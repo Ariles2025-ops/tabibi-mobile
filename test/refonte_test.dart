@@ -98,7 +98,7 @@ void main() {
             medecinId: FakeApiService.medecinDemo, api: _FicheSansCompte()));
     expect(find.text(titreFicheSansCompte), findsOneWidget);
     expect(find.text(texteFicheSansCompte), findsOneWidget);
-    expect(find.text('Ouvrir une conversation'), findsNothing);
+    expect(find.text('Écrire au médecin'), findsNothing);
     expect(find.text(titreListeAttente(aucunCreneau: true)), findsNothing);
     expect(find.text(titreListeAttente(aucunCreneau: false)), findsNothing);
     expect(find.text('Créneaux disponibles'), findsNothing);
@@ -125,6 +125,6 @@ void main() {
         const FicheMedecinPage(
             medecinId: FakeApiService.medecinDemo, api: FakeApiService()));
     expect(find.text(titreFicheSansCompte), findsNothing);
-    expect(find.text('Ouvrir une conversation'), findsOneWidget);
+    expect(find.text('Écrire au médecin'), findsOneWidget);
   });
 }
