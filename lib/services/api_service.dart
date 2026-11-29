@@ -100,6 +100,39 @@ String messageErreur(Object erreur) {
 ///
 /// L'adresse de base vient de la configuration par environnement ([Configuration.apiUrl],
 /// `--dart-define=TABIBI_API_URL=...`) ; les tests peuvent en fournir une autre.
+/// Textes du serveur (toujours en français) les plus fréquents, rendus en arabe quand
+/// l'appli est en arabe ; tout autre texte est affiché tel quel.
+String traduireErreurServeur(int statut, String texte) {
+  if (!Langue.estArabe) return texte;
+  // Un texte déjà arabe reste tel quel ; jamais de français en arabe (comme messageRefusArabe du site).
+  if (RegExp(r'[\u0600-\u06FF]').hasMatch(texte)) return texte;
+  final minuscule = texte.toLowerCase();
+  if (statut == 404) return 'العنصر المطلوب غير موجود.';
+  if (statut == 403) return 'تم رفض الوصول: هذا الحساب لا يملك الصلاحيات اللازمة';
+  if (statut == 400) {
+    if (minuscule.contains('chevauch')) return 'هذا الموعد يتداخل مع موعد آخر لديك.';
+    return 'تعذّر تنفيذ الطلب: تحقق من المعلومات المدخلة ثم أعد المحاولة.';
+  }
+  if (statut == 409) {
+    // Mêmes refus et mêmes phrases que le site (erreur-api.interceptor.ts).
+    if (minuscule.contains('rendez-vous à venir') || minuscule.contains('rendez-vous a venir')) {
+      return 'لديك بالفعل موعد قادم مع هذا الطبيب: ألغِه لاختيار موعد آخر.';
+    }
+    if (minuscule.contains('chevauche')) return 'هذا الموعد يتداخل مع موعد آخر لديك.';
+    if (minuscule.contains('déjà passé') || minuscule.contains('deja passe')) {
+      return 'هذا الموعد قد مضى بالفعل.';
+    }
+    if (minuscule.contains('pris') || minuscule.contains('réservé')) {
+      return 'هذا الموعد حُجز للتوّ.';
+    }
+    if (minuscule.contains('créneau') || minuscule.contains('creneau')) {
+      return 'هذا الموعد لم يعد متاحًا.';
+    }
+    return 'تعذّر الإجراء: تغيّر الوضع في الأثناء';
+  }
+  return texte;
+}
+
 class ApiService {
   const ApiService({this.base = Configuration.apiUrl});
 
@@ -110,18 +143,47 @@ class ApiService {
   static Future<String?> Function(String ancien)? rafraichisseur;
 
   /// Recherche publique de praticiens (sans jeton).
+  ///
+  /// L'API renvoie au plus 50 praticiens par page ([page] : 0, 1, 2...) ; le nombre total de
+  /// resultats (en-tete `X-Total-Count`) est transmis a [surTotal] quand il est present.
   Future<List<Map<String, dynamic>>> rechercherMedecins({
     String? specialite,
     String? wilaya,
+    String? commune,
     String? q,
+    int page = 0,
+    void Function(int total)? surTotal,
   }) async {
     final params = <String, String>{};
     if (specialite != null && specialite.isNotEmpty) params['specialite'] = specialite;
     if (wilaya != null && wilaya.isNotEmpty) params['wilaya'] = wilaya;
+    if (commune != null && commune.isNotEmpty) params['commune'] = commune;
     if (q != null && q.isNotEmpty) params['q'] = q;
+    if (page > 0) params['page'] = '$page';
     final uri = Uri.parse('$base/api/medecins').replace(queryParameters: params);
     final res = await _Http.get(uri);
-    return _liste(res, '/api/medecins');
+    final liste = _liste(res, '/api/medecins');
+    final total = int.tryParse(res.headers['x-total-count'] ?? '');
+    if (total != null) surTotal?.call(total);
+    return liste;
+  }
+
+  /// Communes ou exercent des praticiens (GET /api/medecins/communes), selon [specialite] et
+  /// [wilaya] ; sert au menu « Commune » une fois la wilaya choisie.
+  Future<List<String>> communes({String? specialite, String? wilaya}) async {
+    final params = <String, String>{};
+    if (specialite != null && specialite.isNotEmpty) params['specialite'] = specialite;
+    if (wilaya != null && wilaya.isNotEmpty) params['wilaya'] = wilaya;
+    final uri = Uri.parse('$base/api/medecins/communes').replace(queryParameters: params);
+    final res = await _Http.get(uri);
+    _verifier(res, '/api/medecins/communes');
+    // L'API renvoie des objets {slug, nom, nombre} ; on garde les noms non vides.
+    return (_json(res) as List)
+        .whereType<Map>()
+        .map((c) => c['nom'])
+        .whereType<String>()
+        .where((nom) => nom.isNotEmpty)
+        .toList();
   }
 
   /// Fiche publique d'un praticien ([id] : UUID en texte) :
@@ -130,6 +192,18 @@ class ApiService {
     final chemin = '/api/medecins/${Uri.encodeComponent(id)}';
     final res = await _Http.get(Uri.parse('$base$chemin'));
     return _objet(res, chemin);
+  }
+
+  /// Vrai si la fiche n'appartient a aucun compte (GET /api/medecins/{id}/reclamable) : le
+  /// praticien ne recoit alors ni message ni rendez-vous. Un echec vaut faux, comme le site.
+  Future<bool> reclamable(String id) async {
+    try {
+      final chemin = '/api/medecins/${Uri.encodeComponent(id)}/reclamable';
+      final res = await _Http.get(Uri.parse('$base$chemin'));
+      return _objet(res, chemin)['reclamable'] == true;
+    } on Exception {
+      return false;
+    }
   }
 
   /// Creneaux d'un praticien : {id, medecinId, debut (ISO 8601), dureeMinutes, disponible}.
@@ -310,6 +384,14 @@ class ApiService {
     return _objet(res, chemin);
   }
 
+  /// Ferme une conversation (POST /api/conversations/{id}/fermer), reserve au medecin :
+  /// le patient ne peut plus y ecrire (comme « Fermer la conversation » sur le site).
+  Future<void> fermerConversation(String conversationId, String token) async {
+    final chemin = '/api/conversations/${Uri.encodeComponent(conversationId)}/fermer';
+    final res = await _Http.post(Uri.parse('$base$chemin'), headers: _bearer(token));
+    _verifier(res, chemin);
+  }
+
   /// Depose un avis sur un rendez-vous honore (201) : {id, rendezVousId, medecinId, note,
   /// commentaire, statut (PUBLIE, SIGNALE, MASQUE), deposeLe (ISO 8601)} ; 400 si la note sort
   /// de 1..5, 409 si le rendez-vous n'est pas honore ou si un avis existe deja.
@@ -478,6 +560,13 @@ class ApiService {
   Future<void> annulerParMedecin(String rdvId, String token) =>
       _post('/api/medecin/rendezvous/${Uri.encodeComponent(rdvId)}/annuler', token);
 
+  /// Deplacement par le medecin vers un autre de ses creneaux libres (409 si le creneau vient
+  /// d'etre pris : rien ne change).
+  Future<Map<String, dynamic>> deplacerParMedecin(
+          String rdvId, String nouveauCreneauId, String token) =>
+      _postJson('/api/medecin/rendezvous/${Uri.encodeComponent(rdvId)}/deplacer', token,
+          {'nouveauCreneauId': nouveauCreneauId});
+
   /// Creneaux a venir du medecin connecte : {id, medecinId, debut, dureeMinutes, disponible}.
   Future<List<Map<String, dynamic>>> creneauxMedecin(String token) =>
       _get('/api/medecin/creneaux', token);
@@ -613,6 +702,11 @@ class ApiService {
   Future<void> annulerParSecretaire(String rdvId, String token) =>
       _post('/api/secretaire/rendezvous/${Uri.encodeComponent(rdvId)}/annuler', token);
 
+  Future<Map<String, dynamic>> deplacerParSecretaire(
+          String rdvId, String nouveauCreneauId, String token) =>
+      _postJson('/api/secretaire/rendezvous/${Uri.encodeComponent(rdvId)}/deplacer', token,
+          {'nouveauCreneauId': nouveauCreneauId});
+
   // --- Invitations a rejoindre un cabinet (tout compte connecte) ---
 
   /// Invitations en attente : {id, medecinId, creeLe}.
@@ -637,15 +731,18 @@ class ApiService {
     return _liste(res, '/api/dawini/besoins');
   }
 
-  /// Reponse de la pharmacie connectee a un besoin (201) ; le nom affiche est celui de son profil.
+  /// Reponse de la pharmacie connectee a un besoin (201), comme le site : le corps porte
+  /// `nomPharmacie` (nom du profil de la pharmacie), affiche au patient ; 400 si incomplete.
   Future<Map<String, dynamic>> repondreBesoin(
     String besoinId,
     bool disponible,
     String token, {
     int? prixDa,
     String? commentaire,
+    String? nomPharmacie,
   }) =>
       _postJson('/api/dawini/besoins/${Uri.encodeComponent(besoinId)}/reponses', token, {
+        if (nomPharmacie != null && nomPharmacie.trim().isNotEmpty) 'nomPharmacie': nomPharmacie.trim(),
         'disponible': disponible,
         'prixDa': prixDa,
         'commentaire': commentaire,
@@ -724,7 +821,7 @@ class ApiService {
         for (final cle in ['erreur', 'message']) {
           final v = corps[cle];
           if (v is String && v.isNotEmpty && res.statusCode != 429 && res.statusCode < 500) {
-            return v;
+            return traduireErreurServeur(res.statusCode, v);
           }
         }
       }

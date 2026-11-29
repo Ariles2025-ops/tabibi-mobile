@@ -6,6 +6,7 @@ import '../../services/auth_service.dart';
 import '../../services/session.dart';
 import '../../utils/dates.dart';
 import '../../utils/espace_pro.dart';
+import '../../utils/fiche_semaine.dart';
 import '../../utils/identifiants.dart';
 import 'cabinet.dart';
 import 'fiche_semaine_pages.dart';
@@ -39,6 +40,11 @@ class _CreneauxPageState extends State<CreneauxPage> with AppelsEspace {
   final bool _semaineTypeDispo = true;
   final bool _rdvTelephoneDispo = true;
 
+  /// Secrétaire : un 403 veut dire que le cabinet ne lui est pas rattaché (comme le site).
+  @override
+  String libelleErreur(ApiException e) =>
+      widget.cabinet.parSecretaire && e.interdit ? messageCabinetNonRattache : e.message;
+
   @override
   void initState() {
     super.initState();
@@ -59,7 +65,11 @@ class _CreneauxPageState extends State<CreneauxPage> with AppelsEspace {
     );
     if (!ok) return;
     final fait = await appeler((j) async {
-      await widget.cabinet.supprimerCreneau(widget.api, identifiant(creneau['id']), j);
+      try {
+        await widget.cabinet.supprimerCreneau(widget.api, identifiant(creneau['id']), j);
+      } on ApiException catch (e) {
+        throw ApiException(e.statusCode, messageSuppressionCreneau(e));
+      }
       return true;
     });
     if (fait != true) return;
@@ -80,7 +90,7 @@ class _CreneauxPageState extends State<CreneauxPage> with AppelsEspace {
     );
     if (!mounted) return;
     if (crees != null && crees > 0) {
-      message(t('$crees créneau(x) ajouté(s)', 'تمت إضافة $crees موعد(مواعيد)'));
+      message(creneauxAjoutes(crees));
       await recharger();
     } else {
       setState(() {});
@@ -95,8 +105,7 @@ class _CreneauxPageState extends State<CreneauxPage> with AppelsEspace {
       await recharger();
       return;
     }
-    message(t('${sortie.crees} créneaux créés, ${sortie.ignores} ignorés',
-        'تم إنشاء ${sortie.crees} موعد، وتم تجاهل ${sortie.ignores}'));
+    message(resumeCreneauxCrees(sortie.crees, sortie.ignores));
     await recharger();
   }
 
@@ -293,6 +302,10 @@ class _NouveauCreneauPageState extends State<NouveauCreneauPage> {
   Future<void> _enregistrer() async {
     final debuts = _debuts();
     final jeton = _auth.accessToken;
+    if (debuts.isEmpty && !widget.serie) {
+      _message(messageCreneauDansLePasse());
+      return;
+    }
     if (debuts.isEmpty) {
       _message(t('Aucun créneau à créer : vérifiez la date et les horaires.',
           'لا يوجد موعد لإنشائه: تحقّق من التاريخ والأوقات.'));
@@ -307,7 +320,7 @@ class _NouveauCreneauPageState extends State<NouveauCreneauPage> {
         await widget.cabinet.ouvrirCreneau(widget.api, d, _duree, jeton);
         crees++;
       } on Exception catch (e) {
-        erreur = messageErreur(e);
+        erreur = e is ApiException ? messageOuvertureCreneau(e) : messageErreur(e);
         if (e is ApiException && e.nonAutorise) {
           _auth.seDeconnecter();
           break;
@@ -321,8 +334,7 @@ class _NouveauCreneauPageState extends State<NouveauCreneauPage> {
       return;
     }
     if (erreur != null) {
-      _message(t('$crees créneau(x) créé(s) sur ${debuts.length} : $erreur',
-          'تم إنشاء $crees من ${debuts.length}: $erreur'));
+      _message(creneauxCreesSurTotal(crees, debuts.length, erreur));
     }
     Navigator.of(context).pop(crees);
   }
@@ -394,7 +406,7 @@ class _NouveauCreneauPageState extends State<NouveauCreneauPage> {
           ],
           const SizedBox(height: 16),
           Text(
-            t('$nombre créneau(x) seront créés.', 'سيتم إنشاء $nombre موعد(مواعيد).'),
+            apercuCreneauxACreer(nombre),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),

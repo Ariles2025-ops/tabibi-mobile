@@ -5,6 +5,7 @@ import '../models/profil.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../utils/espace_pro.dart';
 import '../utils/profil.dart';
 import '../widgets/champ_wilaya.dart';
 import '../widgets/liens_legaux.dart';
@@ -17,8 +18,14 @@ import '../widgets/vue_erreur.dart';
 /// Message affiche quand le nom complet est vide (seul champ obligatoire).
 String get messageNomRequis => t('Indiquez votre nom complet.', 'أدخل اسمك الكامل.');
 
-/// Longueur maximale du nom complet acceptee par l'API.
+/// Longueurs minimale et maximale du nom complet acceptees par l'API.
+const int longueurMinNom = 2;
 const int longueurMaxNom = 120;
+
+/// Message affiche quand le nom complet est trop court (mêmes mots que le site).
+String get messageNomTropCourt => t(
+    'Le nom complet doit compter de $longueurMinNom à $longueurMaxNom caractères.',
+    'يجب أن يتكوّن الاسم الكامل من $longueurMinNom إلى $longueurMaxNom حرفًا.');
 
 /// Annee de naissance la plus ancienne proposee (l'API exige une annee posterieure a 1900).
 const int anneeNaissanceMin = 1901;
@@ -55,6 +62,10 @@ class _MonProfilPageState extends State<MonProfilPage> {
 
   /// Profil connu du serveur ; null tant qu'il n'a jamais ete renseigne (404).
   Profil? _profil;
+
+  /// Compte portant le role PHARMACIE (GET /api/moi), comme le site : le nom est celui de la
+  /// pharmacie, sans date de naissance. Faux tant que les roles sont inconnus.
+  bool _pharmacie = false;
   bool _charge = false;
   bool _envoi = false;
   String? _erreur;
@@ -93,12 +104,21 @@ class _MonProfilPageState extends State<MonProfilPage> {
     });
     try {
       final profil = Profil.fromJson(await widget.api.monProfil(token));
+      final pharmacie = await _compteEstPharmacie(token);
       if (!mounted) return;
-      setState(() => _remplir(profil));
+      setState(() {
+        _pharmacie = pharmacie;
+        _remplir(profil);
+      });
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.introuvable) {
-        setState(() => _remplir(null));
+        final pharmacie = await _compteEstPharmacie(token);
+        if (!mounted) return;
+        setState(() {
+          _pharmacie = pharmacie;
+          _remplir(null);
+        });
         return;
       }
       // Jeton expire : retour au bouton « Se connecter ».
@@ -108,6 +128,16 @@ class _MonProfilPageState extends State<MonProfilPage> {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
       if (mounted) setState(() => _charge = false);
+    }
+  }
+
+  /// Vrai si le compte a le role PHARMACIE ; une identite illisible n'empeche pas d'afficher
+  /// le profil (formulaire « personne » par defaut).
+  Future<bool> _compteEstPharmacie(String token) async {
+    try {
+      return estComptePharmacie(rolesDe(await widget.api.moi(token)));
+    } on Object {
+      return false;
     }
   }
 
@@ -144,6 +174,10 @@ class _MonProfilPageState extends State<MonProfilPage> {
     final nomComplet = _nomComplet.text.trim();
     if (nomComplet.isEmpty) {
       _message(messageNomRequis);
+      return;
+    }
+    if (nomComplet.length < longueurMinNom) {
+      _message(messageNomTropCourt);
       return;
     }
     if (!telephoneValide(_telephone.text)) {
@@ -198,10 +232,7 @@ class _MonProfilPageState extends State<MonProfilPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t('Supprimer mon compte ?', 'حذف حسابي؟')),
-        content: Text(t(
-            'Votre compte et vos données personnelles seront supprimés définitivement. '
-                'Cette action est irréversible.',
-            'سيتم حذف حسابك وبياناتك الشخصية نهائيًا. لا يمكن التراجع عن هذا الإجراء.')),
+        content: SingleChildScrollView(child: Text(texteConfirmationSuppressionCompte())),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -210,7 +241,7 @@ class _MonProfilPageState extends State<MonProfilPage> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t('Supprimer définitivement', 'حذف نهائي')),
+            child: Text(t('Oui, supprimer définitivement', 'نعم، احذف نهائيًا')),
           ),
         ],
       ),
@@ -223,11 +254,11 @@ class _MonProfilPageState extends State<MonProfilPage> {
       await widget.api.supprimerMonCompte(token);
     } on ApiException catch (e) {
       if (e.nonAutorise) _auth.seDeconnecter();
-      _message(e.message);
+      _message(messageEchecSuppressionCompte(e));
       if (mounted) setState(() => _envoi = false);
       return;
     } on Exception catch (e) {
-      _message(messageErreur(e));
+      _message(messageEchecSuppressionCompte(e));
       if (mounted) setState(() => _envoi = false);
       return;
     }
@@ -289,19 +320,23 @@ class _MonProfilPageState extends State<MonProfilPage> {
         const ChampLangue(),
         const SizedBox(height: 16),
         Text(
-          profil == null
-              ? t('Renseignez votre profil : il complète vos rendez-vous et vos demandes.',
-                  'املأ ملفك الشخصي: يكمّل مواعيدك وطلباتك.')
-              : libelleMiseAJour(profil),
+          _pharmacie ? textePresentationProfilPharmacie() : textePresentationProfil(),
           style: texte.bodySmall,
         ),
+        if (profil != null) ...[
+          const SizedBox(height: 4),
+          Text(libelleMiseAJour(profil), style: texte.bodySmall),
+        ],
         const SizedBox(height: 16),
         TextField(
           controller: _nomComplet,
           textCapitalization: TextCapitalization.words,
           maxLength: longueurMaxNom,
           decoration: InputDecoration(
-            labelText: t('Nom complet *', 'الاسم الكامل *'),
+            labelText: _pharmacie
+                ? t('Nom de la pharmacie *', 'اسم الصيدلية *')
+                : t('Nom complet *', 'الاسم الكامل *'),
+            hintText: _pharmacie ? t('Ex. Pharmacie El Amel', 'مثال: صيدلية الأمل') : null,
             counterText: '',
             prefixIcon: const Icon(Icons.person_outline),
           ),
@@ -317,8 +352,10 @@ class _MonProfilPageState extends State<MonProfilPage> {
           ),
         ),
         const SizedBox(height: 8),
-        _champDateNaissance(),
-        const SizedBox(height: 8),
+        if (!_pharmacie) ...[
+          _champDateNaissance(),
+          const SizedBox(height: 8),
+        ],
         ChampWilaya(
           valeur: _wilaya,
           actif: !_envoi,
@@ -337,13 +374,15 @@ class _MonProfilPageState extends State<MonProfilPage> {
                 )
               : Text(t('Enregistrer', 'حفظ')),
         ),
-        const SizedBox(height: 8),
-        Text(
-          t('Ces informations ne sont visibles que de vous et des praticiens que vous consultez.',
-              'هذه المعلومات لا يراها إلا أنت والأطباء الذين تستشيرهم.'),
-          style: texte.bodySmall,
-          textAlign: TextAlign.center,
-        ),
+        if (!_pharmacie) ...[
+          const SizedBox(height: 8),
+          Text(
+            t('Ces informations ne sont visibles que de vous et des praticiens que vous consultez.',
+                'هذه المعلومات لا يراها إلا أنت والأطباء الذين تستشيرهم.'),
+            style: texte.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
         const SizedBox(height: 24),
         const Divider(),
         ListTile(
