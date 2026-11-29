@@ -12,6 +12,7 @@ import '../widgets/composants.dart';
 import '../widgets/liens_legaux.dart';
 import '../widgets/selecteur_langue.dart';
 import 'dawini_page.dart';
+import 'espace/cabinet_pages.dart';
 import 'espace/mon_espace_page.dart';
 import 'mes_avis_page.dart';
 import 'mes_conversations_page.dart';
@@ -24,9 +25,12 @@ import 'verifier_ordonnance_page.dart';
 /// Onglet « Compte » : connexion, puis toutes les entrees personnelles regroupees
 /// (activite, services, reglages), comme dans les grandes applis de sante.
 class ComptePage extends StatefulWidget {
-  const ComptePage({super.key, this.api = const ApiService(), this.auth});
+  const ComptePage({super.key, this.api = const ApiService(), this.auth, this.onTrouverPraticien});
 
   final ApiService api;
+
+  /// Ramene a la recherche (onglet Accueil) ; propose « Trouver un praticien » dans les pages vides.
+  final VoidCallback? onTrouverPraticien;
   final AuthService? auth;
 
   @override
@@ -98,6 +102,8 @@ class _ComptePageState extends State<ComptePage> {
     final connecte = _auth.estConnecte;
     final roles = _moi == null ? <String>{} : rolesDe(_moi!);
     final api = widget.api;
+    final pro = comptePro(roles);
+    final espacePro = aUnEspacePro(roles);
     return Scaffold(
       appBar: AppBar(title: Text(t('Mon compte', 'حسابي'))),
       body: RefreshIndicator(
@@ -109,6 +115,7 @@ class _ComptePageState extends State<ComptePage> {
             _EnTeteCompte(
               connecte: connecte,
               nom: (_moi?['nom']?.toString() ?? '').trim(),
+              roles: libelleRoles(roles),
               onConnexion: _seConnecter,
             ),
             const SizedBox(height: 24),
@@ -120,8 +127,10 @@ class _ComptePageState extends State<ComptePage> {
                   Icons.notifications_outlined,
                   libelleNotifications(_nonLues),
                   () => _ouvrir(MesNotificationsPage(api: api, auth: _auth))),
-              _Entree(Icons.chat_bubble_outline, t('Messagerie', 'الرسائل'),
-                  () => _ouvrir(MesConversationsPage(api: api, auth: _auth))),
+              // Comme le site : la messagerie est reservee aux patients et aux medecins.
+              if (peutUtiliserMessagerie(roles))
+                _Entree(Icons.chat_bubble_outline, t('Messagerie', 'الرسائل'),
+                    () => _ouvrir(MesConversationsPage(api: api, auth: _auth))),
               _Entree(
                 Icons.videocam_outlined,
                 visioActive
@@ -133,19 +142,40 @@ class _ComptePageState extends State<ComptePage> {
                     : null,
                 badge: visioActive ? null : t('Bientôt', 'قريبًا'),
               ),
-              _Entree(Icons.star_outline, t('Mes avis', 'آرائي'),
-                  () => _ouvrir(MesAvisPage(api: api, auth: _auth))),
-              _Entree(
-                  Icons.hourglass_top_outlined,
-                  t("Mes listes d'attente", 'قوائم الانتظار'),
-                  () => _ouvrir(MesListesAttentePage(api: api, auth: _auth))),
+              // Comme le site : « Mes avis » et « Mes listes d'attente » sont des pages de patient,
+              // pas proposées à un compte professionnel (elles lui répondraient « réservée aux patients »).
+              if (!pro) ...[
+                _Entree(Icons.star_outline, t('Mes avis', 'آرائي'),
+                    () => _ouvrir(MesAvisPage(api: api, auth: _auth))),
+                _Entree(
+                    Icons.hourglass_top_outlined,
+                    t("Mes listes d'attente", 'قوائم الانتظار'),
+                    () => _ouvrir(MesListesAttentePage(
+                          api: api,
+                          auth: _auth,
+                          onTrouverPraticien: widget.onTrouverPraticien == null
+                              ? null
+                              : () {
+                                  Navigator.of(context).popUntil((r) => r.isFirst);
+                                  widget.onTrouverPraticien!();
+                                },
+                        ))),
+              ],
+              // Comme le site : un patient peut recevoir une invitation de cabinet (secrétaire) ;
+              // un compte professionnel la trouve dans « Mon espace ».
+              if (!espacePro)
+                _Entree(
+                    Icons.mail_outline,
+                    t('Invitations de cabinet', 'دعوات العيادات'),
+                    () => _ouvrir(InvitationsCabinetPage(api: api, auth: _auth))),
             ]),
             const SizedBox(height: 20),
             _Groupe(titre: t('Services', 'الخدمات'), entrees: [
-              _Entree(
-                  Icons.local_pharmacy_outlined,
-                  t('Dawini (pharmacies)', 'داويني (الصيدليات)'),
-                  () => _ouvrir(DawiniPage(api: api, auth: _auth))),
+              if (!pro)
+                _Entree(
+                    Icons.local_pharmacy_outlined,
+                    t('Dawini (pharmacies)', 'داويني (الصيدليات)'),
+                    () => _ouvrir(DawiniPage(api: api, auth: _auth))),
               _Entree(
                   Icons.verified_outlined,
                   t('Vérifier une ordonnance', 'التحقق من وصفة طبية'),
@@ -178,10 +208,16 @@ class _ComptePageState extends State<ComptePage> {
 /// Carte d'en-tete : identite si connecte, sinon invitation a se connecter.
 class _EnTeteCompte extends StatelessWidget {
   const _EnTeteCompte(
-      {required this.connecte, required this.nom, required this.onConnexion});
+      {required this.connecte,
+      required this.nom,
+      required this.onConnexion,
+      this.roles = ''});
 
   final bool connecte;
   final String nom;
+
+  /// Roles metier deja formates (« Rôle : Médecin ») ; vide tant qu'ils sont inconnus.
+  final String roles;
   final VoidCallback onConnexion;
 
   @override
@@ -222,6 +258,11 @@ class _EnTeteCompte extends StatelessWidget {
                           style: TextStyle(
                               color: clair.withValues(alpha: 0.85),
                               fontSize: 14)),
+                      if (roles.isNotEmpty)
+                        Text(roles,
+                            style: TextStyle(
+                                color: clair.withValues(alpha: 0.85),
+                                fontSize: 14)),
                     ]),
               ),
             ])

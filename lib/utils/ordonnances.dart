@@ -5,12 +5,22 @@
 import '../i18n/langue.dart';
 import 'dates.dart';
 
+/// Longueur maximale du motif d'annulation (comme l'API : Ordonnance.LONGUEUR_MAX_MOTIF).
+const int longueurMaxMotifAnnulation = 300;
+
 /// Date d'emission formatee (« jeu. 4 dec. 09:00 ») ; « date inconnue » si absente.
 String dateEmission(Map<String, dynamic> ordonnance) {
   final Object? iso = ordonnance['emiseLe'];
   return iso is String && iso.isNotEmpty
       ? formaterDateIso(iso)
       : t('date inconnue', 'تاريخ غير معروف');
+}
+
+/// Texte d'une ligne ou d'un code d'ordonnance ; « - » si absent ou vide, comme le site
+/// (jamais « Posologie : » seul ni « null »).
+String texteOuTiret(Object? valeur) {
+  final s = valeur?.toString().trim() ?? '';
+  return s.isEmpty ? '-' : s;
 }
 
 /// Lignes de l'ordonnance : {medicament, posologie, duree} ; liste vide si absentes.
@@ -51,13 +61,12 @@ String? avertissementVerification(Map<String, dynamic> resultat) {
       final date = iso is String && DateTime.tryParse(iso) != null ? formaterDateIso(iso) : null;
       return t(
           'Déjà délivrée${date == null ? '' : ' le $date'} : cette ordonnance ne peut pas être délivrée une nouvelle fois.',
-          'سُلّمت من قبل${date == null ? '' : ' بتاريخ $date'}: لا يمكن تسليم هذه الوصفة مرة أخرى.');
+          'سبق صرفها${date == null ? '' : ' في $date'} : لا تصرفها مرة أخرى.');
     case 'ANNULEE':
-      return t('Annulée : cette ordonnance a été annulée par le médecin et ne doit pas être délivrée.',
-          'ملغاة: ألغى الطبيب هذه الوصفة ولا يجب تسليمها.');
+      return t('Annulée : cette ordonnance a été annulée par le médecin et ne doit pas être délivrée.', 'ألغاها الطبيب: لا تصرفها.');
     case 'EXPIREE':
-      return t('Expirée : cette ordonnance n\'est plus valable et ne doit pas être délivrée.',
-          'منتهية الصلاحية: لم تعد هذه الوصفة صالحة ولا يجب تسليمها.');
+      return t("Expirée : cette ordonnance n'est plus valable et ne doit pas être délivrée.",
+          'منتهية الصلاحية: الوصفة لم تعد صالحة، لا تصرفها.');
   }
   return null;
 }
@@ -114,4 +123,17 @@ List<Map<String, dynamic>> rendezVousLiables(List<Map<String, dynamic>> rendezVo
       (DateTime.tryParse('${b['debut']}')?.millisecondsSinceEpoch ?? 0)
           .compareTo(DateTime.tryParse('${a['debut']}')?.millisecondsSinceEpoch ?? 0));
   return liste;
+}
+
+/// Nom complet d'une fiche praticien (`nomComplet`) ; null s'il est absent ou vide.
+String? nomPraticien(Map<String, dynamic> fiche) {
+  final Object? nom = fiche['nomComplet'];
+  return nom is String && nom.trim().isNotEmpty ? nom.trim() : null;
+}
+
+/// Praticien d'une ordonnance, comme le site : son nom, sinon « Votre médecin » (jamais
+/// l'identifiant, même abrégé).
+String nomMedecinOrdonnance(String? nom) {
+  final propre = nom?.trim() ?? '';
+  return propre.isEmpty ? t('Votre médecin', 'طبيبك') : propre;
 }

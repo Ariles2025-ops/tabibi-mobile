@@ -6,6 +6,8 @@ import '../models/teleconsultation.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../utils/espace_pro.dart';
+import '../utils/dates.dart';
 import '../utils/teleconsultations.dart';
 import '../widgets/vue_connexion.dart';
 import '../widgets/vue_erreur.dart';
@@ -78,7 +80,9 @@ class _MesTeleconsultationsPageState extends State<MesTeleconsultationsPage> {
     });
     try {
       final teleconsultations = await widget.api.mesTeleconsultations(token);
-      final liste = teleconsultations.map(Teleconsultation.fromJson).toList();
+      // Les plus recentes d'abord, comme sur le site.
+      final liste = trierParDateRecente(
+          teleconsultations.map(Teleconsultation.fromJson), (tc) => tc.creeLe);
       final enrichies = await _enrichir(liste, token);
       if (!mounted) return;
       setState(() => _teleconsultations = enrichies);
@@ -86,7 +90,7 @@ class _MesTeleconsultationsPageState extends State<MesTeleconsultationsPage> {
       if (!mounted) return;
       // Jeton expire : retour au bouton « Se connecter ».
       if (e.nonAutorise) _auth.seDeconnecter();
-      setState(() => _erreur = e.message);
+      setState(() => _erreur = messageChargement(e, PublicPage.patients));
     } on Exception catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
@@ -207,7 +211,9 @@ class _MesTeleconsultationsPageState extends State<MesTeleconsultationsPage> {
     if (_teleconsultations.isEmpty) {
       return Center(
           child: Text(
-              t('Aucune téléconsultation pour le moment.', 'لا توجد استشارات عن بُعد حاليًا.')));
+              t(
+                  'Aucune téléconsultation pour le moment. Votre praticien peut vous en proposer une sur un rendez-vous confirmé.',
+                  'لا توجد استشارات عن بُعد حاليًا. يمكن لممارسك أن يقترح عليك واحدة على موعد مؤكَّد.')));
     }
     return ListView(
       padding: const EdgeInsets.all(16),

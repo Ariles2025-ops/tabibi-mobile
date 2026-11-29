@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../i18n/langue.dart';
 import '../../services/api_service.dart';
@@ -6,10 +7,12 @@ import '../../services/auth_service.dart';
 import '../../services/session.dart';
 import '../../utils/dates.dart';
 import '../../utils/espace_pro.dart';
+import '../../utils/fiche_semaine.dart';
 import '../../utils/identifiants.dart';
 import '../../utils/libelles.dart';
-import '../../utils/rendez_vous.dart' show estAnnule;
+import '../../utils/rendez_vous.dart' show estAnnule, messageRendezVousAnnuleCabinet, messageRendezVousDeplaceCabinet;
 import 'cabinet.dart';
+import 'creneaux_page.dart';
 import 'nouvelle_ordonnance_page.dart';
 import 'outils_espace.dart';
 
@@ -46,6 +49,17 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
 
   List<Map<String, dynamic>> _rdvs = [];
   final Map<String, String> _patients = {};
+  final Map<String, String> _telephones = {};
+
+  /// Secrétaire : un 403 veut dire que le cabinet ne lui est pas rattaché (comme le site), au
+  /// chargement comme sur une action ; médecin : « Cette page est réservée aux médecins. ».
+  @override
+  String libelleErreur(ApiException e) =>
+      widget.cabinet.parSecretaire && e.interdit ? messageCabinetNonRattache : e.message;
+
+  @override
+  String libelleChargement(ApiException e) =>
+      widget.cabinet.parSecretaire ? libelleErreur(e) : messageChargement(e, PublicPage.medecins);
 
   @override
   void initState() {
@@ -69,6 +83,8 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
       for (final p in await widget.cabinet.patients(widget.api, jeton)) {
         final Object? nom = p['nomComplet'];
         if (nom is String && nom.isNotEmpty) _patients[identifiant(p['patientId'])] = nom;
+        final tel = telephonePatientRdv(null, p['telephone']);
+        if (tel.isNotEmpty) _telephones[identifiant(p['patientId'])] = tel;
       }
     } on Exception {
       // Noms indisponibles.
@@ -79,8 +95,12 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
     final saisi = rdv['nomPatient'];
     if (saisi is String && saisi.trim().isNotEmpty) return saisi.trim();
     final id = identifiant(rdv['patientId']);
-    return _patients[id] ?? t('Patient ${abreger(id)}', 'مريض ${abreger(id)}');
+    return _patients[id] ?? libellePatientParDefaut(id);
   }
+
+  /// Numéro à appeler (comme le site) : celui du rendez-vous, sinon celui de la fiche patient.
+  String _telephone(Map<String, dynamic> rdv) =>
+      telephonePatientRdv(rdv['telephonePatient'], _telephones[identifiant(rdv['patientId'])]);
 
   /// Déplacer : choix d'un autre créneau libre du cabinet, confirmation, puis POST .../deplacer.
   /// Si le créneau vient d'être pris (409), rien ne change et on le dit.
@@ -93,7 +113,7 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
     final choisi = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text(t('Choisir un nouveau créneau', 'اختر موعدًا جديدًا')),
+        title: Text(t('Choisissez un nouveau créneau', 'اختر موعدًا جديدًا')),
         children: libres.isEmpty
             ? [
                 Padding(
@@ -129,12 +149,12 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
       } on ApiException catch (e) {
         if (!e.conflit) rethrow;
         message(t("Ce créneau vient d'être pris. Le rendez-vous n'a pas changé : choisissez un autre créneau.",
-            'تم حجز هذا الموعد للتو. لم يتغيّر الموعد: اختر موعدًا آخر.'));
+            'هذا الموعد حُجز للتوّ. لم يتغيّر الموعد: اختر موعدًا آخر.'));
         return false;
       }
     });
     if (fait == true) {
-      message(t('Rendez-vous déplacé au $nouvelleDate', 'تم نقل الموعد إلى $nouvelleDate'));
+      message(messageRendezVousDeplaceCabinet(choisi['debut'], patientPrevenu: !telephone));
     }
     if (fait != null) await recharger();
   }
@@ -179,25 +199,35 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
     }
     final c = widget.cabinet;
     final fait = await appeler<bool>((j) async {
-      switch (action) {
-        case ActionRdv.honorer:
-          await c.honorer(widget.api, id, j);
-        case ActionRdv.absent:
-          await c.absent(widget.api, id, j);
-        case ActionRdv.annuler:
-          await c.annuler(widget.api, id, j);
-        case ActionRdv.deplacer:
-        case ActionRdv.ordonnance:
-          break; // traités plus haut
+      try {
+        switch (action) {
+          case ActionRdv.honorer:
+            await c.honorer(widget.api, id, j);
+          case ActionRdv.absent:
+            await c.absent(widget.api, id, j);
+          case ActionRdv.annuler:
+            await c.annuler(widget.api, id, j);
+          case ActionRdv.deplacer:
+          case ActionRdv.ordonnance:
+            break; // traités plus haut
+        }
+        return true;
+      } on ApiException catch (e) {
+        // Comme le site : 409 (le rendez-vous n'est plus confirmé, ou pas encore honorable) =
+        // motif affiché et agenda rechargé, pour ne plus proposer une action devenue impossible.
+        if (!e.conflit) rethrow;
+        message(e.message);
+        return false;
       }
-      return true;
     });
-    if (fait != true) return;
+    if (fait == null) return;
+    if (!fait) return recharger();
     final date = formaterDateIso('${rdv['debut']}');
     message(switch (action) {
       ActionRdv.honorer => t('Rendez-vous du $date marqué honoré.', 'تم تسجيل حضور المريض للموعد في $date.'),
       ActionRdv.absent => t('Patient signalé absent au rendez-vous du $date.', 'تم تسجيل غياب المريض عن الموعد في $date.'),
-      ActionRdv.annuler => t('Rendez-vous annulé', 'تم إلغاء الموعد'),
+      ActionRdv.annuler => messageRendezVousAnnuleCabinet(rdv['debut'],
+          patientPrevenu: '${rdv['source']}'.trim().toUpperCase() != 'TELEPHONE'),
       ActionRdv.deplacer || ActionRdv.ordonnance => '',
     });
     await recharger();
@@ -217,7 +247,20 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
   }
 
   Widget _liste() {
-    if (_rdvs.isEmpty) return VueVide(t('Aucun rendez-vous.', 'لا توجد مواعيد.'));
+    if (_rdvs.isEmpty) {
+      // Comme le site : phrase vide + lien « Ouvrir des créneaux ».
+      return ListView(children: [
+        VueVide(t('Aucun rendez-vous pour le moment.', 'لا توجد مواعيد حاليًا.')),
+        Center(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) =>
+                    CreneauxPage(cabinet: widget.cabinet, api: widget.api, auth: auth))),
+            child: Text(t('Ouvrir des créneaux', 'فتح مواعيد')),
+          ),
+        ),
+      ]);
+    }
     final c = classerAgenda(_rdvs, (widget.maintenant ?? DateTime.now)());
     // Entrees : un titre de section (String) ou un rendez-vous.
     final entrees = <Object>[
@@ -251,11 +294,25 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
 
   Widget _ligne(Map<String, dynamic> rdv) {
     final grise = estAnnule(rdv['statut']) ? Theme.of(context).disabledColor : null;
+    final tel = _telephone(rdv);
+    final noteAuto = noteHonoreAuto(rdv['statut'], rdv['debut'], (widget.maintenant ?? DateTime.now)());
     return ListTile(
       leading: Icon(Icons.event, color: grise),
       title: Text(formaterDateIso('${rdv['debut']}'), style: TextStyle(color: grise)),
-      subtitle: Text('${_patient(rdv)} · ${libelleStatut(statutAgenda(rdv['statut']))}',
-          style: TextStyle(color: grise)),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${_patient(rdv)} · ${libelleStatut(statutAgenda(rdv['statut']))}',
+            style: TextStyle(color: grise)),
+        if (noteAuto.isNotEmpty) Text(noteAuto, style: Theme.of(context).textTheme.bodySmall),
+        if (tel.isNotEmpty)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.phone, size: 14, color: grise),
+            const SizedBox(width: 4),
+            Text(tel, textDirection: TextDirection.ltr, style: TextStyle(color: grise)),
+          ]),
+      ]),
+      onTap: tel.isEmpty
+          ? null
+          : () => launchUrl(Uri(scheme: 'tel', path: tel.replaceAll(RegExp(r'[\s.\-()]'), ''))),
       trailing: actionsCabinetPossibles(rdv['statut']) || _ordonnancePossible(rdv)
           ? PopupMenuButton<ActionRdv>(
               tooltip: t('Actions', 'إجراءات'),

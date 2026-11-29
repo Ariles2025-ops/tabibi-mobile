@@ -68,19 +68,19 @@ void main() {
 
   test('avertissementVerification refuse aussi une ordonnance expiree (comme le site)', () {
     expect(avertissementVerification({'valide': true, 'statut': 'EXPIREE'}),
-        'Expirée : cette ordonnance n\'est plus valable et ne doit pas être délivrée.');
+        "Expirée : cette ordonnance n'est plus valable et ne doit pas être délivrée.");
     expect(avertissementVerification({'statut': ' expiree '}), isNotNull);
   });
 
-  test('avertissementVerification en arabe : mots du site (سُلّمت من قبل, لا يجب تسليمها)', () {
+  test('avertissementVerification en arabe : mots du site (سبق صرفها, لا تصرفها)', () {
     Langue.courante.value = Langue.arabe;
     addTearDown(() => Langue.courante.value = Langue.francais);
     expect(avertissementVerification({'statut': 'ANNULEE'}),
-        'ملغاة: ألغى الطبيب هذه الوصفة ولا يجب تسليمها.');
+        'ألغاها الطبيب: لا تصرفها.');
     expect(avertissementVerification({'statut': 'EXPIREE'}),
-        'منتهية الصلاحية: لم تعد هذه الوصفة صالحة ولا يجب تسليمها.');
+        'منتهية الصلاحية: الوصفة لم تعد صالحة، لا تصرفها.');
     expect(avertissementVerification({'statut': 'DELIVREE'}),
-        'سُلّمت من قبل: لا يمكن تسليم هذه الوصفة مرة أخرى.');
+        'سبق صرفها : لا تصرفها مرة أخرى.');
   });
 
   test('infoStatutOrdonnance precise l\'annulation et la delivrance (comme le site)', () {
@@ -117,5 +117,27 @@ void main() {
       {'id': 'd', 'patientId': 'p2', 'statut': 'CONFIRME', 'debut': '2026-11-11T08:00:00Z'},
     ], 'p1');
     expect(liste.map((r) => r['id']), ['b', 'a']);
+  });
+
+  test('nomPraticien : nom complet de la fiche, null si absent ou vide', () {
+    expect(nomPraticien({'nomComplet': ' Dr Amina Benali '}), 'Dr Amina Benali');
+    expect(nomPraticien({'nomComplet': '  '}), isNull);
+    expect(nomPraticien({'nomComplet': null}), isNull);
+    expect(nomPraticien({}), isNull);
+  });
+
+  test("nomMedecinOrdonnance : le nom, sinon « Votre médecin » (jamais l'identifiant), comme le site", () {
+    expect(nomMedecinOrdonnance('Dr Amina Belkacem'), 'Dr Amina Belkacem');
+    expect(nomMedecinOrdonnance('  Dr Amina  '), 'Dr Amina');
+    expect(nomMedecinOrdonnance(null), 'Votre médecin');
+    expect(nomMedecinOrdonnance('   '), 'Votre médecin');
+  });
+
+  test('texteOuTiret : « - » pour une valeur absente ou vide, comme le site', () {
+    expect(texteOuTiret('1 comprimé matin et soir'), '1 comprimé matin et soir');
+    expect(texteOuTiret('  7 jours '), '7 jours');
+    expect(texteOuTiret(''), '-');
+    expect(texteOuTiret('   '), '-');
+    expect(texteOuTiret(null), '-');
   });
 }

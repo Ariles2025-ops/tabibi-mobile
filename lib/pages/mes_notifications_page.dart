@@ -17,6 +17,7 @@ import 'detail_ordonnance_page.dart';
 import 'espace/agenda_page.dart';
 import 'espace/avis_medecin_page.dart';
 import 'espace/cabinet_pages.dart';
+import 'espace/candidature_page.dart';
 import 'espace/secretaires_page.dart';
 import 'fiche_medecin_page.dart';
 import 'mes_avis_page.dart';
@@ -162,6 +163,8 @@ class _MesNotificationsPageState extends State<MesNotificationsPage> {
         return AvisMedecinPage(api: widget.api, auth: _auth);
       case TypeCible.secretaires:
         return SecretairesPage(api: widget.api, auth: _auth);
+      case TypeCible.candidature:
+        return CandidaturePage(api: widget.api, auth: _auth);
       case TypeCible.cabinets:
         return CabinetsPage(api: widget.api, auth: _auth);
       case TypeCible.invitations:
@@ -312,9 +315,21 @@ class _MesNotificationsPageState extends State<MesNotificationsPage> {
         ],
       ),
       isThreeLine: true,
-      trailing: _actionLecture(n),
+      trailing: _suffixe(n),
       onTap: () => _ouvrir(n),
     );
+  }
+
+  /// « Voir → » quand la notification ouvre un ecran (comme sur le site), puis le bouton de lecture.
+  Widget? _suffixe(NotificationUtilisateur n) {
+    final action = _actionLecture(n);
+    if (!ouvreUnEcran(n.lien, visioActive: visioActive)) return action;
+    final voir = Text(
+      t('Voir →', 'عرض ←'),
+      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+    );
+    if (action == null) return voir;
+    return Row(mainAxisSize: MainAxisSize.min, children: [voir, action]);
   }
 
   /// Bouton « Marquer comme lue » d'une notification non lue (indicateur pendant l'envoi).
