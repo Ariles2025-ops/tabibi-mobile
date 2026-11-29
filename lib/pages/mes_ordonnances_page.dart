@@ -147,7 +147,7 @@ class _MesOrdonnancesPageState extends State<MesOrdonnancesPage> {
         final o = _ordonnances[i];
         return ListTile(
           leading: const Icon(Icons.description_outlined),
-          title: Text('${t('Émise le', 'صدرت في')} ${dateEmission(o)}'),
+          title: Text(libelleEmission(o)),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

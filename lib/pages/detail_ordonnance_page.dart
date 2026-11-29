@@ -172,7 +172,7 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
 
   /// « Emise le jeu. 4 dec. 09:00 · Emise » (statut omis s'il est absent).
   String _sousTitre(Map<String, dynamic> ordonnance) {
-    final date = '${t('Émise le', 'صدرت في')} ${dateEmission(ordonnance)}';
+    final date = libelleEmission(ordonnance);
     final statut = libelleStatut(ordonnance['statut']);
     return statut.isEmpty ? date : '$date · $statut';
   }

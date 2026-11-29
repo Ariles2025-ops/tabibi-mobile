@@ -16,6 +16,16 @@ String dateEmission(Map<String, dynamic> ordonnance) {
       : t('date inconnue', 'تاريخ غير معروف');
 }
 
+/// « Émise le jeu. 4 déc. 09:00 » ; « Date inconnue » seul si la date est absente, comme le site
+/// (jamais « Émise le date inconnue »).
+String libelleEmission(Map<String, dynamic> ordonnance) {
+  final Object? iso = ordonnance['emiseLe'];
+  final connue = iso is String && iso.trim().isNotEmpty && iso.trim() != 'null';
+  return connue
+      ? '${t('Émise le', 'صدرت في')} ${formaterDateIso(iso)}'
+      : t('Date inconnue', 'تاريخ غير معروف');
+}
+
 /// Texte d'une ligne ou d'un code d'ordonnance ; « - » si absent ou vide, comme le site
 /// (jamais « Posologie : » seul ni « null »).
 String texteOuTiret(Object? valeur) {
