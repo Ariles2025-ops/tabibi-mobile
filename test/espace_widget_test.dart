@@ -317,7 +317,7 @@ class FakeEspaceApi extends ApiService {
       appels.contains('accepter i1')
           ? []
           : [
-              {'id': 'i1', 'medecinId': medecinId}
+              {'id': 'i1', 'medecinId': medecinId, 'creeLe': '2026-11-20T10:30:00+01:00'}
             ];
 
   @override
@@ -1020,6 +1020,11 @@ void main() {
     final api = FakeEspaceApi();
     await afficher(tester, InvitationsCabinetPage(api: api, auth: SessionTest()));
     expect(find.text('Dr Amina Benali vous invite à gérer l\'agenda de son cabinet.'), findsOneWidget);
+    // Comme le site : mise en garde et date de l'invitation.
+    expect(find.textContaining('Acceptez seulement si vous travaillez réellement pour lui.'),
+        findsOneWidget);
+    expect(find.textContaining('Invitation du'), findsOneWidget);
+    expect(find.textContaining('2026'), findsOneWidget);
     await tester.tap(find.text('Accepter'));
     await tester.pumpAndSettle();
     expect(api.appels, ['accepter i1']);
