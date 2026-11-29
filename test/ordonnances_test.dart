@@ -26,6 +26,14 @@ void main() {
     expect(dateEmission({'emiseLe': null}), 'date inconnue');
   });
 
+  test('libelleEmission : « Émise le … » ou « Date inconnue » seul, jamais « Émise le date inconnue »', () {
+    expect(libelleEmission({'emiseLe': '2026-12-03T10:15:00'}), 'Émise le jeu. 3 déc. 10:15');
+    expect(libelleEmission({}), 'Date inconnue');
+    expect(libelleEmission({'emiseLe': null}), 'Date inconnue');
+    expect(libelleEmission({'emiseLe': 'null'}), 'Date inconnue');
+    expect(libelleEmission({'emiseLe': ''}), 'Date inconnue');
+  });
+
   test('lignesOrdonnance renvoie les lignes et ignore un champ absent ou mal forme', () {
     final lignes = lignesOrdonnance({
       'lignes': [
