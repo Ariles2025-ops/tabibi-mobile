@@ -58,17 +58,17 @@ void main() {
     expect(avertissementVerification({'valide': true, 'statut': 'EMISE'}), isNull);
     expect(avertissementVerification({'valide': true}), isNull);
     expect(avertissementVerification({'statut': 'ANNULEE'}),
-        'Annulée par le médecin : ne pas délivrer.');
+        'Annulée : cette ordonnance a été annulée par le médecin et ne doit pas être délivrée.');
     expect(
         avertissementVerification({'statut': 'DELIVREE', 'delivreeLe': '2026-12-03T10:15:00'}),
-        'Déjà délivrée le jeu. 3 déc. 10:15 : ne pas délivrer une nouvelle fois.');
+        'Déjà délivrée le jeu. 3 déc. 10:15 : cette ordonnance ne peut pas être délivrée une nouvelle fois.');
     expect(avertissementVerification({'statut': 'DELIVREE'}),
-        'Déjà délivrée : ne pas délivrer une nouvelle fois.');
+        'Déjà délivrée : cette ordonnance ne peut pas être délivrée une nouvelle fois.');
   });
 
   test('avertissementVerification refuse aussi une ordonnance expiree (comme le site)', () {
     expect(avertissementVerification({'valide': true, 'statut': 'EXPIREE'}),
-        'Expirée : ordonnance plus valable, ne pas délivrer.');
+        "Expirée : cette ordonnance n'est plus valable et ne doit pas être délivrée.");
     expect(avertissementVerification({'statut': ' expiree '}), isNotNull);
   });
 
