@@ -284,6 +284,13 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Mise en garde du site : n'accepter que si l'on travaille reellement pour ce medecin.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(t(
+                  "Un médecin vous propose de gérer l'agenda de son cabinet (rendez-vous, créneaux, patients). Acceptez seulement si vous travaillez réellement pour lui.",
+                  'يقترح عليك طبيب إدارة مواعيد عيادته (المواعيد والفترات المتاحة والمرضى). اقبل فقط إذا كنت تعمل لديه فعلًا.')),
+            ),
             for (final inv in _invitations)
               Card(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -296,6 +303,10 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
                         t('${_nom(inv)} vous invite à gérer l\'agenda de son cabinet.',
                             '${_nom(inv)} يدعوك لإدارة عيادته.'),
                       ),
+                      if (_dateInvitation(inv) != null)
+                        Text(
+                            '${t('Invitation du', 'دعوة بتاريخ')} ${_dateInvitation(inv)}',
+                            style: const TextStyle(fontSize: 13, color: Colors.black54)),
                       const SizedBox(height: 8),
                       Wrap(spacing: 8, children: [
                         FilledButton(
@@ -315,6 +326,12 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
         );
       }),
     );
+  }
+
+  /// Date de l'invitation, ou null si absente/illisible (comme le site, qui ne l'affiche alors pas).
+  String? _dateInvitation(Map<String, dynamic> inv) {
+    final d = DateTime.tryParse('${inv['creeLe'] ?? ''}');
+    return d == null ? null : formaterDateHeure(d, avecAnnee: true);
   }
 
   String _nom(Map<String, dynamic> inv) {
