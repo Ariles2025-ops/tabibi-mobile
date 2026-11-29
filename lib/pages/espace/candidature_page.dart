@@ -6,6 +6,7 @@ import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/session.dart';
 import '../../utils/dates.dart';
+import '../../utils/espace_pro.dart';
 import '../../utils/libelles.dart';
 import '../../widgets/champ_wilaya.dart';
 import 'outils_espace.dart';
@@ -189,7 +190,7 @@ class _CandidaturePageState extends State<CandidaturePage> with AppelsEspace {
           'تم إيداع الترشح: سيفحصه مسؤول.'));
     } on ApiException catch (e) {
       if (e.nonAutorise) auth.seDeconnecter();
-      if (mounted) setState(() => _erreurFormulaire = e.message);
+      if (mounted) setState(() => _erreurFormulaire = messageDepotCandidature(e));
       // Deja en attente ou validee : on affiche l'etat reel.
       if (e.conflit) await recharger();
     } on Exception catch (e) {
@@ -236,7 +237,12 @@ class _CandidaturePageState extends State<CandidaturePage> with AppelsEspace {
             const SizedBox(height: 8),
             if (statut == 'EN_ATTENTE')
               Text(t("Votre candidature est en cours d'examen.", 'ترشحك قيد الفحص.')),
-            if (statut == 'VALIDEE')
+            if (statut == 'VALIDEE' && c['suspendu'] == true)
+              Text(
+                  t("Votre compte médecin est suspendu : votre fiche n'est plus publiée. Écrivez à contact@ndawik.com pour en savoir plus.",
+                      'حسابك كطبيب موقوف: لم يعد ملفك منشورًا. راسلنا على contact@ndawik.com لمعرفة المزيد.'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error))
+            else if (statut == 'VALIDEE')
               Text(t(
                   'Votre candidature a été validée : vous figurez sur Ndawik. Ouvrez « Mon espace » (reconnectez-vous si besoin) pour gérer votre agenda.',
                   'تم قبول ترشحك: أنت تظهر على نداويك. افتح «فضائي» (وأعد تسجيل الدخول عند الحاجة) لإدارة مواعيدك.')),
@@ -253,12 +259,13 @@ class _CandidaturePageState extends State<CandidaturePage> with AppelsEspace {
   }
 
   Widget _champ(TextEditingController c, String libelle,
-          {TextInputType? type, bool obligatoire = false}) =>
+          {TextInputType? type, bool obligatoire = false, int? max}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: c,
           keyboardType: type,
+          maxLength: max,
           decoration: InputDecoration(labelText: obligatoire ? '$libelle *' : libelle),
         ),
       );
@@ -291,9 +298,10 @@ class _CandidaturePageState extends State<CandidaturePage> with AppelsEspace {
                   child: Text(t('Nouvelle candidature', 'ترشح جديد'),
                       style: Theme.of(context).textTheme.titleMedium),
                 ),
-              _champ(_nom, t('Nom complet', 'الاسم الكامل'), obligatoire: true),
+              _champ(_nom, t('Nom complet', 'الاسم الكامل'),
+                  obligatoire: true, max: maxNomCandidature),
               _champ(_ordre, t("Numéro d'inscription à l'ordre", 'رقم التسجيل في الهيئة'),
-                  obligatoire: true),
+                  obligatoire: true, max: maxOrdreCandidature),
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: DropdownButtonFormField<String>(
@@ -313,7 +321,7 @@ class _CandidaturePageState extends State<CandidaturePage> with AppelsEspace {
                 child: ChampWilaya(
                     valeur: _wilaya, obligatoire: true, onChanged: (v) => setState(() => _wilaya = v)),
               ),
-              _champ(_ville, t('Ville', 'المدينة')),
+              _champ(_ville, t('Ville', 'المدينة'), max: maxVilleCandidature),
               _champ(_telephone, t('Téléphone', 'الهاتف'), type: TextInputType.phone),
               if (_erreurFormulaire != null)
                 Padding(

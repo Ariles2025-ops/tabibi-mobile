@@ -13,17 +13,37 @@ import '../services/session.dart';
 import '../utils/avis.dart';
 import '../utils/dates.dart';
 import '../utils/fiche_semaine.dart';
+import '../utils/espace_pro.dart';
 import '../utils/identifiants.dart';
 import '../widgets/composants.dart';
 import '../widgets/vue_erreur.dart';
 import 'conversation_page.dart';
 import 'espace/candidature_page.dart';
 import 'mes_listes_attente_page.dart';
+import 'mes_rendez_vous_page.dart';
 
 /// Message affiche quand le patient n'a aucun rendez-vous avec le praticien (403).
 String get messageConversationRefusee => t(
     'Vous devez avoir un rendez-vous avec ce médecin pour lui écrire.',
     'يجب أن يكون لديك موعد مع هذا الطبيب لمراسلته.');
+
+/// Message d'un echec de reservation, comme le site : 403 = compte non patient, 404 = creneau
+/// supprime entre-temps ; tout autre statut garde le message de l'API (deja traduit).
+String messageEchecReservation(ApiException e) => switch (e.statusCode) {
+      403 => t('Seul un compte patient peut réserver un créneau.',
+          'يمكن لحساب المريض فقط حجز موعد.'),
+      404 => t("Ce créneau n'est plus disponible.", 'هذا الموعد لم يعد متاحًا.'),
+      _ => e.message,
+    };
+
+/// Message d'un echec d'inscription a la liste d'attente, comme le site : 403 = compte non
+/// patient, 404 = praticien introuvable ; tout autre statut garde le message de l'API.
+String messageEchecInscription(ApiException e) => switch (e.statusCode) {
+      403 => t("Seul un compte patient peut s'inscrire sur une liste d'attente.",
+          'يمكن لحساب المريض فقط التسجيل في قائمة انتظار.'),
+      404 => t('Praticien introuvable.', 'الممارس غير موجود.'),
+      _ => e.message,
+    };
 
 /// Nombre de derniers avis affiches sur la fiche.
 const int nombreAvisAffiches = 5;
@@ -55,6 +75,17 @@ String titreListeAttente({required bool aucunCreneau}) => aucunCreneau
 /// Lien affiche une fois inscrit, vers « Mes listes d'attente » (comme le site).
 String get texteVoirMesListesAttente =>
     t("Voir mes listes d'attente", 'عرض قوائم انتظاري');
+
+/// Lien proposé après une réservation, vers « Mes rendez-vous » (comme le site).
+String get texteVoirMesRendezVous => t('Voir mes rendez-vous', 'عرض مواعيدي');
+
+/// Confirmation d'une réservation : le texte du site « Rendez-vous confirmé » avec la date du
+/// rendez-vous quand l'API la renvoie.
+String messageRendezVousConfirme(Object? debut) {
+  final base = t('Rendez-vous confirmé', 'تم تأكيد الموعد');
+  final date = debut is String && debut.isNotEmpty ? formaterDateIso(debut) : '';
+  return date.isEmpty ? base : '$base : $date';
+}
 
 /// Etat affiche a la place du bouton une fois le patient inscrit.
 String get texteInscrit => t(
@@ -133,6 +164,9 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
   /// Vrai pendant l'inscription sur la liste d'attente (bouton desactive).
   bool _inscriptionEnCours = false;
 
+  /// Vrai pour un compte medecin, secretaire, pharmacie ou admin : pas de messagerie (comme le site).
+  bool _messagerieReservee = false;
+
   @override
   void initState() {
     super.initState();
@@ -150,8 +184,10 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
       final avis = await _chargerAvis();
       final reclamable = await widget.api.reclamable(widget.medecinId);
       final dejaInscrit = await _dejaInscrit();
+      final reservee = await _compteSansMessagerie();
       if (!mounted) return;
       setState(() {
+        _messagerieReservee = reservee;
         _reclamable = reclamable;
         if (dejaInscrit) _inscrit = true;
         _medecin = medecin;
@@ -189,6 +225,18 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
     } on ApiException catch (e) {
       if (e.nonAutorise) _auth.seDeconnecter();
       return false;
+    } on Exception {
+      return false;
+    }
+  }
+
+  /// Vrai si le compte connecte n'est pas un patient (GET /api/moi) ; faux sans session ou en cas
+  /// d'echec : le bouton reste affiche et l'API refuse (403) si besoin.
+  Future<bool> _compteSansMessagerie() async {
+    final token = _auth.accessToken;
+    if (!_auth.estConnecte || token == null) return false;
+    try {
+      return messagerieReserveeAuxPatients(rolesDe(await widget.api.moi(token)));
     } on Exception {
       return false;
     }
@@ -262,10 +310,17 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
     if (token == null) return;
     setState(() => _enCours = creneauId);
     try {
-      await widget.api.reserverCreneau(creneauId, token);
+      final reservation = await widget.api.reserverCreneau(creneauId, token);
       if (!mounted) return;
       setState(() => _retirerCreneau(creneauId));
-      _message(t('Rendez-vous confirmé', 'تم تأكيد الموعد'));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(messageRendezVousConfirme(reservation['debut'])),
+        action: SnackBarAction(
+          label: texteVoirMesRendezVous,
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => MesRendezVousPage(api: widget.api, auth: _auth))),
+        ),
+      ));
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.conflit) {
@@ -274,12 +329,16 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
         // on recharge les creneaux, seul un creneau reellement pris disparait de la liste.
         _message(e.message);
         await _rechargerCreneaux();
+      } else if (e.introuvable) {
+        // Creneau supprime par le cabinet entre-temps : on recharge la liste, comme le site.
+        _message(messageEchecReservation(e));
+        await _rechargerCreneaux();
       } else if (e.nonAutorise) {
         _auth.seDeconnecter();
         _message(t('Session expirée : reconnectez-vous puis réessayez',
             'انتهت الجلسة: سجّل الدخول من جديد ثم أعد المحاولة'));
       } else {
-        _message(e.message);
+        _message(messageEchecReservation(e));
       }
     } on Exception catch (e) {
       _message(messageErreur(e));
@@ -389,7 +448,7 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
         _message(t('Session expirée : reconnectez-vous puis réessayez',
             'انتهت الجلسة: سجّل الدخول من جديد ثم أعد المحاولة'));
       } else {
-        _message(e.message);
+        _message(messageEchecInscription(e));
       }
     } on Exception catch (e) {
       _message(messageErreur(e));
@@ -464,9 +523,9 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
         ),
         const SizedBox(height: 12),
         Row(children: [
-          if (!_reclamable) Expanded(child: _boutonConversation()),
+          if (!_reclamable && !_messagerieReservee) Expanded(child: _boutonConversation()),
           if (telephone != null) ...[
-            if (!_reclamable) const SizedBox(width: 8),
+            if (!_reclamable && !_messagerieReservee) const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => launchUrl(Uri(
@@ -478,6 +537,10 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
             ),
           ],
         ]),
+        if (!_reclamable && _messagerieReservee) ...[
+          const SizedBox(height: 8),
+          Text(messageMessagerieReservee(), textAlign: TextAlign.center),
+        ],
         const SizedBox(height: 24),
         if (_reclamable)
           CarteTabibi(
@@ -795,7 +858,8 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
       return [Text(t('Aucun avis pour le moment.', 'لا توجد آراء حاليًا.'))];
     }
     return [
-      for (final a in avis.avis.take(nombreAvisAffiches)) _carteAvis(context, a)
+      for (final a in trierParDateRecente(avis.avis, (a) => a.deposeLe).take(nombreAvisAffiches))
+        _carteAvis(context, a)
     ];
   }
 
@@ -873,7 +937,7 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
     );
   }
 
-  /// « Ouvrir une conversation » (messagerie avec ce praticien), aligne a gauche.
+  /// « Écrire au médecin » (messagerie avec ce praticien), aligne a gauche.
   Widget _boutonConversation() {
     return SizedBox(
       width: double.infinity,
@@ -886,7 +950,9 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             : const Icon(Icons.chat_bubble_outline),
-        label: Text(t('Ouvrir une conversation', 'بدء محادثة')),
+        label: Text(_conversationEnCours
+            ? t('Ouverture…', 'جارٍ الفتح…')
+            : t('Écrire au médecin', 'مراسلة الطبيب')),
       ),
     );
   }

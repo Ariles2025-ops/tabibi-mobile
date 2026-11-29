@@ -91,6 +91,11 @@ bool telephoneAlgerienValide(String texte) {
   return RegExp(r'^(\+213|00213|0)[1-9]\d{7,8}$').hasMatch(chiffres);
 }
 
+/// Message d'un numero de cabinet invalide dans « Ma fiche », mot pour mot celui du site.
+String get messageTelephoneCabinetInvalide =>
+    t('Numéro invalide (ex. 021 12 34 56, 0550 12 34 56 ou +213 550 12 34 56).',
+        'رقم غير صحيح (مثال: 021 12 34 56 أو 0550 12 34 56 أو ‎+213 550 12 34 56).');
+
 /// Corps de PUT /api/medecin/fiche.
 Map<String, dynamic> corpsFiche({
   required String adresse,
@@ -120,6 +125,9 @@ Set<String> languesDe(Object? brut) {
 // --- RDV pris au telephone ---
 
 const int maxMotif = 200;
+
+/// Nom du patient : 120 caracteres au plus, comme le formulaire du site (rdv-telephone.component.ts).
+const int maxNomPatient = 120;
 
 /// Mêmes phrases que le formulaire « RDV pris au téléphone » du site.
 String get messageNomPatientRequis => t('Indiquez le nom du patient.', 'أدخل اسم المريض.');
@@ -154,6 +162,12 @@ String resumeCreneauxCrees(int crees, int ignores) => t(
 /// Confirmation apres l'ajout de [n] creneaux : « 1 créneau ajouté » / « 2 créneaux ajoutés ».
 String creneauxAjoutes(int n) => t('$n ${n > 1 ? 'créneaux ajoutés' : 'créneau ajouté'}',
     'تمت إضافة $n ${n > 1 ? 'مواعيد' : 'موعدًا'}');
+
+/// Apercu avant creation de [n] creneaux : « 1 créneau sera créé » / « 3 créneaux seront créés ».
+String apercuCreneauxACreer(int n) => n <= 0
+    ? t('Aucun créneau ne sera créé.', 'لن يتم إنشاء أي موعد.')
+    : t(n > 1 ? '$n créneaux seront créés.' : '$n créneau sera créé.',
+        n > 1 ? 'سيتم إنشاء $n مواعيد.' : 'سيتم إنشاء موعد واحد.');
 
 /// Message d'une serie interrompue : « 2 créneaux créés sur 5 : erreur ».
 String creneauxCreesSurTotal(int crees, int total, String erreur) => t(

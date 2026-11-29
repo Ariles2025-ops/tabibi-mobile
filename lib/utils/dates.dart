@@ -3,6 +3,20 @@
 
 import '../i18n/langue.dart';
 
+/// Copie triee de la plus recente a la plus ancienne selon [date] (comme le site) ; les dates
+/// absentes vont en fin de liste.
+List<T> trierParDateRecente<T>(Iterable<T> elements, DateTime? Function(T) date) {
+  final copie = List<T>.of(elements);
+  copie.sort((a, b) {
+    final da = date(a);
+    final db = date(b);
+    if (da == null) return db == null ? 0 : 1;
+    if (db == null) return -1;
+    return db.compareTo(da);
+  });
+  return copie;
+}
+
 const List<String> _jours = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
 const List<String> _mois = [
@@ -65,8 +79,11 @@ String formaterDateHeure(DateTime date, {bool avecAnnee = false}) {
   return '${_jour(d.weekday)} ${d.day} ${_nomMois(d.month)}$annee $hh:$mm';
 }
 
-/// Idem a partir d'une chaine ISO 8601 ; la chaine brute est renvoyee si elle est invalide.
+/// Idem a partir d'une chaine ISO 8601 ; la chaine brute est renvoyee si elle est invalide,
+/// sauf une date absente (vide ou « null », issue d'un champ JSON manquant) : « date inconnue ».
 String formaterDateIso(String iso, {bool avecAnnee = false}) {
+  final brut = iso.trim();
+  if (brut.isEmpty || brut == 'null') return t('date inconnue', 'تاريخ غير معروف');
   final d = DateTime.tryParse(iso);
   return d == null ? iso : formaterDateHeure(d, avecAnnee: avecAnnee);
 }

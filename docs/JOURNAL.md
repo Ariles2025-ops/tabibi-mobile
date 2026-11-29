@@ -279,3 +279,8 @@
 - `ApiService.emettreOrdonnance` ; utilitaires `corpsOrdonnance`, `rendezVousLiables`
   (`lib/utils/ordonnances.dart`).
 - Tests : `test/api_espace_test.dart`, `test/ordonnances_test.dart`, `test/espace_widget_test.dart`.
+
+## Fiche médecin : bouton « Écrire au médecin » (comme le site)
+- Le bouton de messagerie de la fiche s'appelait « Ouvrir une conversation » / « بدء محادثة » dans l'appli
+  et « Écrire au médecin » / « مراسلة الطبيب » sur le site : même libellé des deux côtés, et « Ouverture… »
+  pendant l'ouverture, comme le site. Tests (`widget_test.dart`, `refonte_test.dart`) mis à jour.

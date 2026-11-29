@@ -1,10 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tabibi_mobile/i18n/langue.dart';
 import 'package:tabibi_mobile/services/api_service.dart';
 import 'package:tabibi_mobile/utils/fiche_semaine.dart';
 
 import 'api_espace_test.dart' show requetes;
 
 void main() {
+  test('longueurs maximales du RDV téléphone : nom 120, motif 200, comme le site', () {
+    expect(maxNomPatient, 120);
+    expect(maxMotif, 200);
+  });
+
   test('corps de la semaine type : jours dans l\'ordre, heures et date', () {
     final c = corpsSemaineType(
       jours: {'MERCREDI', 'LUNDI'},
@@ -33,6 +39,15 @@ void main() {
     expect(e({'LUNDI'}, 540, 550, 20, 4), 'heures');
     expect(e({'LUNDI'}, 540, 720, 20, 9), 'semaines');
     expect(e({'LUNDI'}, 540, 720, 20, 8), isNull);
+  });
+
+  test('numéro de cabinet invalide : même phrase que le site, FR et AR', () {
+    addTearDown(() => Langue.courante.value = Langue.francais);
+    expect(messageTelephoneCabinetInvalide,
+        'Numéro invalide (ex. 021 12 34 56, 0550 12 34 56 ou +213 550 12 34 56).');
+    Langue.courante.value = Langue.arabe;
+    expect(messageTelephoneCabinetInvalide,
+        'رقم غير صحيح (مثال: 021 12 34 56 أو 0550 12 34 56 أو ‎+213 550 12 34 56).');
   });
 
   test('telephone algerien', () {
@@ -79,11 +94,22 @@ void main() {
         throwsA(isA<ApiException>().having((x) => x.introuvable, 'introuvable', isTrue)));
   });
 
+  test('aperçu des créneaux en arabe : 0, 1 et plusieurs', () {
+    Langue.courante.value = Langue.arabe;
+    addTearDown(() => Langue.courante.value = Langue.francais);
+    expect(apercuCreneauxACreer(0), 'لن يتم إنشاء أي موعد.');
+    expect(apercuCreneauxACreer(1), 'سيتم إنشاء موعد واحد.');
+    expect(apercuCreneauxACreer(3), 'سيتم إنشاء 3 مواعيد.');
+  });
+
   test('messages de creneaux accordes au singulier et au pluriel, sans « (x) »', () {
     expect(resumeCreneauxCrees(1, 0), '1 créneau créé, 0 ignoré');
     expect(resumeCreneauxCrees(3, 2), '3 créneaux créés, 2 ignorés');
     expect(creneauxAjoutes(1), '1 créneau ajouté');
     expect(creneauxAjoutes(4), '4 créneaux ajoutés');
+    expect(apercuCreneauxACreer(0), 'Aucun créneau ne sera créé.');
+    expect(apercuCreneauxACreer(1), '1 créneau sera créé.');
+    expect(apercuCreneauxACreer(3), '3 créneaux seront créés.');
     expect(creneauxCreesSurTotal(1, 5, 'Erreur'), '1 créneau créé sur 5 : Erreur');
     expect(creneauxCreesSurTotal(2, 5, 'Erreur'), '2 créneaux créés sur 5 : Erreur');
   });

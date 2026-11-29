@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tabibi_mobile/i18n/langue.dart';
 import 'package:tabibi_mobile/main.dart';
+import 'package:tabibi_mobile/pages/compte_page.dart';
 import 'package:tabibi_mobile/pages/dawini_page.dart';
 import 'package:tabibi_mobile/pages/espace/agenda_page.dart';
 import 'package:tabibi_mobile/pages/espace/avis_medecin_page.dart';
@@ -49,6 +50,7 @@ class FakeEspaceApi extends ApiService {
   Map<String, dynamic>? resultatVerification;
   bool codeInconnu404 = false;
   bool besoinDejaRepondu = false;
+  bool besoinSansNom = false;
 
   @override
   Future<Map<String, dynamic>> ficheMedecin(String token) async {
@@ -86,6 +88,7 @@ class FakeEspaceApi extends ApiService {
   Future<List<Map<String, dynamic>>> rechercherMedecins(
           {String? specialite,
             String? wilaya,
+            String? commune,
             String? q,
             int page = 0,
             void Function(int total)? surTotal}) async =>
@@ -314,7 +317,7 @@ class FakeEspaceApi extends ApiService {
       appels.contains('accepter i1')
           ? []
           : [
-              {'id': 'i1', 'medecinId': medecinId}
+              {'id': 'i1', 'medecinId': medecinId, 'creeLe': '2026-11-20T10:30:00+01:00'}
             ];
 
   @override
@@ -327,7 +330,7 @@ class FakeEspaceApi extends ApiService {
     return [
       {
         'id': 'b1',
-        'medicament': 'Ventoline',
+        'medicament': besoinSansNom ? null : 'Ventoline',
         'wilayaCode': wilayaCode,
         'commune': 'Bab Ezzouar',
         'publieLe': '2026-11-20T09:00:00',
@@ -434,6 +437,8 @@ void main() {
     await afficher(tester, AgendaPage(api: api, auth: SessionTest(), maintenant: () => DateTime.utc(2026, 12, 3, 9)));
     expect(find.text('Karim Haddad · Confirmé'), findsOneWidget);
     expect(find.text('Karim Haddad · Honoré'), findsOneWidget);
+    // Comme le site : le numéro du patient est affiché pour pouvoir l'appeler.
+    expect(find.text('0550123456'), findsNWidgets(2));
     // Menu sur le rendez-vous confirme (actions) et sur l'honoré (« Rédiger une ordonnance »).
     expect(find.byTooltip('Actions'), findsNWidgets(2));
 
@@ -649,7 +654,7 @@ void main() {
 
     await tester.tap(find.text('Ajouter un créneau'));
     await tester.pumpAndSettle();
-    expect(find.text('1 créneau(x) seront créés.'), findsOneWidget);
+    expect(find.text('1 créneau sera créé.'), findsOneWidget);
     await tester.tap(find.text('Créer'));
     await tester.pumpAndSettle();
     expect(api.appels.last, 'ouvrir 9:0 30'); // demain 9 h, 30 min par defaut
@@ -668,7 +673,7 @@ void main() {
           // Samedi : la semaine suivante compte dimanche a jeudi (5 jours), 9 h-12 h, 30 min.
           maintenant: () => DateTime(2026, 12, 5, 8),
         ));
-    expect(find.text('30 créneau(x) seront créés.'), findsOneWidget);
+    expect(find.text('30 créneaux seront créés.'), findsOneWidget);
     await tester.tap(find.text('Créer'));
     await tester.pumpAndSettle();
     expect(api.appels.where((a) => a.startsWith('ouvrir')), hasLength(30));
@@ -792,6 +797,16 @@ void main() {
     expect(find.text('Annuler'), findsNothing);
   });
 
+  testWidgets('ordonnances rédigées : le motif d\'annulation est limité à 300 caractères, comme l\'API',
+      (tester) async {
+    final api = FakeEspaceApi(roles: ['MEDECIN']);
+    await afficher(tester, OrdonnancesRedigeesPage(api: api, auth: SessionTest()));
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 300);
+    expect(find.text('0/300'), findsOneWidget);
+  });
+
   testWidgets('nouvelle ordonnance : patient, medicament obligatoire, emission', (tester) async {
     final api = FakeEspaceApi(roles: ['MEDECIN']);
     await afficher(tester, NouvelleOrdonnancePage(api: api, auth: SessionTest()));
@@ -852,6 +867,8 @@ void main() {
     expect(find.textContaining('pas encore acceptée'), findsOneWidget);
     expect(find.text('nouvelle@exemple.dz'), findsWidgets);
 
+    // Invitation en attente : le bouton dit « Annuler l'invitation », comme le site.
+    expect(find.text("Annuler l'invitation"), findsOneWidget);
     await tester.tap(find.text('Retirer').first);
     await tester.pumpAndSettle();
     expect(find.text('Retirer cette secrétaire ?'), findsOneWidget);
@@ -885,6 +902,53 @@ void main() {
     expect(find.text('Secrétaires rattachées'), findsOneWidget);
   });
 
+  testWidgets(
+      'mon compte : un patient trouve « Invitations de cabinet » ; un compte professionnel '
+      "n'a plus les pages réservées aux patients, comme le site", (tester) async {
+    await afficher(tester, ComptePage(api: FakeEspaceApi(roles: ['PATIENT']), auth: SessionTest()));
+    expect(find.text('Invitations de cabinet'), findsOneWidget);
+    expect(find.text('Mes avis'), findsOneWidget);
+    expect(find.text("Mes listes d'attente"), findsOneWidget);
+    expect(find.text('Dawini (pharmacies)'), findsOneWidget);
+    expect(find.text('Mon espace'), findsNothing);
+
+    await afficher(
+        tester,
+        ComptePage(
+            key: const ValueKey('compte-pro'),
+            api: FakeEspaceApi(roles: ['MEDECIN']),
+            auth: SessionTest()));
+    expect(find.text('Mon espace'), findsOneWidget);
+    expect(find.text('Invitations de cabinet'), findsNothing);
+    expect(find.text('Mes avis'), findsNothing);
+    expect(find.text("Mes listes d'attente"), findsNothing);
+    expect(find.text('Dawini (pharmacies)'), findsNothing);
+    expect(find.text('Vérifier une ordonnance'), findsOneWidget);
+  });
+
+  testWidgets(
+      'mon compte : « Messagerie » est cachée à une secrétaire ou une pharmacie (réservée aux patients et médecins), comme le site',
+      (tester) async {
+    await afficher(tester, ComptePage(api: FakeEspaceApi(roles: ['PATIENT']), auth: SessionTest()));
+    expect(find.text('Messagerie'), findsOneWidget);
+
+    await afficher(
+        tester,
+        ComptePage(
+            key: const ValueKey('compte-secretaire'),
+            api: FakeEspaceApi(roles: ['SECRETAIRE']),
+            auth: SessionTest()));
+    expect(find.text('Messagerie'), findsNothing);
+
+    await afficher(
+        tester,
+        ComptePage(
+            key: const ValueKey('compte-medecin'),
+            api: FakeEspaceApi(roles: ['MEDECIN']),
+            auth: SessionTest()));
+    expect(find.text('Messagerie'), findsOneWidget);
+  });
+
   testWidgets('mon espace medecin propose les ordonnances rédigées', (tester) async {
     await afficher(tester, MonEspacePage(api: FakeEspaceApi(roles: ['MEDECIN']), auth: SessionTest()));
     expect(find.text('Mes ordonnances rédigées'), findsOneWidget);
@@ -902,11 +966,41 @@ void main() {
     expect(find.textContaining('du plus ancien au plus récent'), findsOneWidget);
   });
 
+  testWidgets("liste d'attente sans date ni nom : « Date d'inscription inconnue », comme le site",
+      (tester) async {
+    await afficher(tester, ListeAttenteMedecinPage(api: _ListeAttenteSansDate(), auth: SessionTest()));
+    expect(find.text('Patient'), findsOneWidget);
+    expect(find.text("Date d'inscription inconnue"), findsOneWidget);
+  });
+
   testWidgets('la secretaire voit ses cabinets avec le nom du medecin', (tester) async {
     await afficher(tester, CabinetsPage(api: FakeEspaceApi(), auth: SessionTest()));
     expect(find.text('Dr Amina Benali'), findsOneWidget);
     expect(find.text('Agenda'), findsOneWidget);
     expect(find.text('Créneaux'), findsOneWidget);
+  });
+
+  testWidgets('secretaire : un 403 dit la meme chose que le site (page reservee, cabinet non rattache)',
+      (tester) async {
+    await afficher(tester, CabinetsPage(api: _SecretaireRefusee(), auth: SessionTest()));
+    expect(find.text('Cette page est réservée aux secrétaires.'), findsOneWidget);
+
+    await afficher(
+        tester,
+        AgendaPage(
+            cabinet: const Cabinet.pourSecretaire(medecinId),
+            api: _SecretaireRefusee(),
+            auth: SessionTest()));
+    expect(find.text('Ce cabinet ne vous est pas rattaché.'), findsOneWidget);
+    expect(find.text('Accès refusé'), findsNothing);
+
+    await afficher(
+        tester,
+        CreneauxPage(
+            cabinet: const Cabinet.pourSecretaire(medecinId),
+            api: _SecretaireRefusee(),
+            auth: SessionTest()));
+    expect(find.text('Ce cabinet ne vous est pas rattaché.'), findsOneWidget);
   });
 
   testWidgets('sans cabinet ni patient, les textes vides sont ceux du site', (tester) async {
@@ -926,6 +1020,11 @@ void main() {
     final api = FakeEspaceApi();
     await afficher(tester, InvitationsCabinetPage(api: api, auth: SessionTest()));
     expect(find.text('Dr Amina Benali vous invite à gérer l\'agenda de son cabinet.'), findsOneWidget);
+    // Comme le site : mise en garde et date de l'invitation.
+    expect(find.textContaining('Acceptez seulement si vous travaillez réellement pour lui.'),
+        findsOneWidget);
+    expect(find.textContaining('Invitation du'), findsOneWidget);
+    expect(find.textContaining('2026'), findsOneWidget);
     await tester.tap(find.text('Accepter'));
     await tester.pumpAndSettle();
     expect(api.appels, ['accepter i1']);
@@ -973,11 +1072,51 @@ void main() {
     expect(api.nomsPharmacie, ['Karim Haddad']); // nom du profil, comme le site
   });
 
+  testWidgets('un besoin sans nom de medicament n\'affiche jamais « null »', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE'])..besoinSansNom = true;
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    expect(find.text('null'), findsNothing);
+    expect(find.text('Médicament'), findsOneWidget);
+  });
+
   testWidgets('un besoin deja repondu affiche « Déjà répondu » comme le site', (tester) async {
     final api = FakeEspaceApi(roles: ['PHARMACIE'])..besoinDejaRepondu = true;
     await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
     expect(find.text('Déjà répondu'), findsOneWidget);
     expect(find.text('Répondre'), findsNothing);
+  });
+
+  testWidgets('un prix mal saisi bloque la reponse de la pharmacie', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE']);
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    await tester.tap(find.text('Répondre'));
+    await tester.pumpAndSettle();
+    for (final saisie in ['12.5', '1 250', '850 DA']) {
+      await tester.enterText(find.widgetWithText(TextField, 'Prix (DA)'), saisie);
+      await tester.tap(find.text('Envoyer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Indiquez un prix en dinars valide (nombre entier positif ou nul).'), findsOneWidget);
+    }
+    expect(api.appels.where((a) => a.startsWith('repondre')), isEmpty);
+    await tester.enterText(find.widgetWithText(TextField, 'Prix (DA)'), '');
+    await tester.tap(find.text('Envoyer'));
+    await tester.pumpAndSettle();
+    expect(api.appels, contains('repondre b1 true null'));
+  });
+
+  testWidgets('un medicament indisponible n\'a pas de prix : champ masque et prix ecarte, comme le site',
+      (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE']);
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    await tester.tap(find.text('Répondre'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Prix (DA)'), '850');
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Prix (DA)'), findsNothing);
+    await tester.tap(find.text('Envoyer'));
+    await tester.pumpAndSettle();
+    expect(api.appels, contains('repondre b1 false null'));
   });
 
   testWidgets('un prix mal saisi bloque la reponse de la pharmacie', (tester) async {
@@ -1034,10 +1173,10 @@ void main() {
   testWidgets('la pharmacie voit un refus net pour une ordonnance expiree, annulee ou delivree',
       (tester) async {
     final cas = {
-      'EXPIREE': 'Expirée : ordonnance plus valable, ne pas délivrer.',
+      'EXPIREE': "Expirée : cette ordonnance n'est plus valable et ne doit pas être délivrée.",
       'ANNULEE':
-          'Annulée par le médecin : ne pas délivrer.',
-      'DELIVREE': 'Déjà délivrée : ne pas délivrer une nouvelle fois.',
+          'Annulée : cette ordonnance a été annulée par le médecin et ne doit pas être délivrée.',
+      'DELIVREE': 'Déjà délivrée : cette ordonnance ne peut pas être délivrée une nouvelle fois.',
     };
     for (final e in cas.entries) {
       final api = FakeEspaceApi(roles: ['PHARMACIE'])
@@ -1096,7 +1235,7 @@ void main() {
 
     await tester.tap(find.text('Supprimer mon compte'));
     await tester.pumpAndSettle();
-    expect(find.textContaining("profil, rendez-vous, messages, listes d'attente"), findsOneWidget);
+    expect(find.textContaining("vos rendez-vous à venir sont annulés. Les ordonnances"), findsOneWidget);
     await tester.tap(find.text('Oui, supprimer définitivement'));
     await tester.pumpAndSettle();
     expect(api.appels, ['supprimer']);
@@ -1170,6 +1309,38 @@ void main() {
     expect(find.text('Déposer ma candidature'), findsOneWidget);
   });
 
+  testWidgets('ma candidature : validée mais suspendue, message de suspension au lieu de la validation',
+      (tester) async {
+    final api = FakeEspaceApi()
+      ..candidature = {
+        'nomComplet': 'Dr Amina Belkacem',
+        'specialiteSlug': 'cardiologue',
+        'wilayaCode': '16',
+        'numeroOrdre': '12345',
+        'statut': 'VALIDEE',
+        'suspendu': true,
+        'deposeeLe': '2026-11-10T09:00:00Z',
+      };
+    await afficher(tester, CandidaturePage(api: api, auth: SessionTest()));
+    expect(find.textContaining('Votre compte médecin est suspendu'), findsOneWidget);
+    expect(find.textContaining('contact@ndawik.com'), findsOneWidget);
+    expect(find.textContaining('vous figurez sur Ndawik'), findsNothing);
+    expect(find.text('Déposer ma candidature'), findsNothing);
+  });
+
+  testWidgets('ma candidature : mêmes longueurs maximales que le site (nom 160, ordre 40, ville 80)',
+      (tester) async {
+    final api = FakeEspaceApi();
+    await afficher(tester, CandidaturePage(api: api, auth: SessionTest()));
+    await tester.tap(find.text('Déposer ma candidature'));
+    await tester.pumpAndSettle();
+    int? max(String libelle) =>
+        tester.widget<TextField>(find.widgetWithText(TextField, libelle)).maxLength;
+    expect(max('Nom complet *'), 160);
+    expect(max("Numéro d'inscription à l'ordre *"), 40);
+    expect(max('Ville'), 80);
+  });
+
   testWidgets('réclamer une fiche : champs préremplis, titre et bouton dédiés, fiche envoyée avec la demande',
       (tester) async {
     final api = FakeEspaceApi();
@@ -1184,6 +1355,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.appels, ['candidature Dr Amina Benali cardiologue 16 777']);
     expect(api.candidature?['ficheReclamee'], 'f-42');
+  });
+
+  testWidgets('mon profil d\'une pharmacie : nom de la pharmacie, pas de date de naissance, comme le site',
+      (tester) async {
+    await afficher(
+        tester, MonProfilPage(api: FakeEspaceApi(roles: const ['PHARMACIE']), auth: SessionTest()));
+    expect(find.textContaining('Le nom de votre pharmacie est montré aux patients'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Nom de la pharmacie *'), findsOneWidget);
+    expect(find.text('Nom complet *'), findsNothing);
+    expect(find.text('Date de naissance'), findsNothing);
+    expect(find.textContaining('praticiens que vous consultez'), findsNothing);
+  });
+
+  testWidgets('mon profil d\'un patient : nom complet et date de naissance, inchangés', (tester) async {
+    await afficher(tester, MonProfilPage(api: FakeEspaceApi(), auth: SessionTest()));
+    expect(find.widgetWithText(TextField, 'Nom complet *'), findsOneWidget);
+    expect(find.text('Nom de la pharmacie *'), findsNothing);
+    expect(find.text('Date de naissance'), findsOneWidget);
+    expect(find.textContaining('praticiens que vous consultez'), findsOneWidget);
+  });
+
+  test('estComptePharmacie : role PHARMACIE seulement, comme le site', () {
+    expect(estComptePharmacie({'PHARMACIE'}), isTrue);
+    expect(estComptePharmacie({'PATIENT', 'PHARMACIE'}), isTrue);
+    expect(estComptePharmacie({'PATIENT'}), isFalse);
+    expect(estComptePharmacie(<String>{}), isFalse);
   });
 
   testWidgets('mon profil propose « Ma candidature de médecin », comme le site', (tester) async {
@@ -1270,4 +1467,27 @@ class _AgendaSourceApi extends FakeEspaceApi {
           'source': source,
         },
       ];
+}
+
+/// Liste d'attente dont l'inscription n'a ni identifiant patient ni date.
+class _ListeAttenteSansDate extends FakeEspaceApi {
+  @override
+  Future<List<Map<String, dynamic>>> listeAttenteMedecin(String token) async => [
+        {'id': 'l1'}
+      ];
+}
+
+/// Compte sans le role SECRETAIRE ou cabinet non rattache : le serveur repond 403.
+class _SecretaireRefusee extends FakeEspaceApi {
+  @override
+  Future<List<Map<String, dynamic>>> cabinetsSecretaire(String token) async =>
+      throw const ApiException(403, 'Accès refusé');
+
+  @override
+  Future<List<Map<String, dynamic>>> agendaSecretaire(String medecinId, String token) async =>
+      throw const ApiException(403, 'Accès refusé');
+
+  @override
+  Future<List<Map<String, dynamic>>> creneauxSecretaire(String medecinId, String token) async =>
+      throw const ApiException(403, 'Accès refusé');
 }

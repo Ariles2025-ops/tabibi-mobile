@@ -26,6 +26,14 @@ void main() {
     expect(dateEmission({'emiseLe': null}), 'date inconnue');
   });
 
+  test('libelleEmission : « Émise le … » ou « Date inconnue » seul, jamais « Émise le date inconnue »', () {
+    expect(libelleEmission({'emiseLe': '2026-12-03T10:15:00'}), 'Émise le jeu. 3 déc. 10:15');
+    expect(libelleEmission({}), 'Date inconnue');
+    expect(libelleEmission({'emiseLe': null}), 'Date inconnue');
+    expect(libelleEmission({'emiseLe': 'null'}), 'Date inconnue');
+    expect(libelleEmission({'emiseLe': ''}), 'Date inconnue');
+  });
+
   test('lignesOrdonnance renvoie les lignes et ignore un champ absent ou mal forme', () {
     final lignes = lignesOrdonnance({
       'lignes': [
@@ -58,17 +66,17 @@ void main() {
     expect(avertissementVerification({'valide': true, 'statut': 'EMISE'}), isNull);
     expect(avertissementVerification({'valide': true}), isNull);
     expect(avertissementVerification({'statut': 'ANNULEE'}),
-        'Annulée par le médecin : ne pas délivrer.');
+        'Annulée : cette ordonnance a été annulée par le médecin et ne doit pas être délivrée.');
     expect(
         avertissementVerification({'statut': 'DELIVREE', 'delivreeLe': '2026-12-03T10:15:00'}),
-        'Déjà délivrée le jeu. 3 déc. 10:15 : ne pas délivrer une nouvelle fois.');
+        'Déjà délivrée le jeu. 3 déc. 10:15 : cette ordonnance ne peut pas être délivrée une nouvelle fois.');
     expect(avertissementVerification({'statut': 'DELIVREE'}),
-        'Déjà délivrée : ne pas délivrer une nouvelle fois.');
+        'Déjà délivrée : cette ordonnance ne peut pas être délivrée une nouvelle fois.');
   });
 
   test('avertissementVerification refuse aussi une ordonnance expiree (comme le site)', () {
     expect(avertissementVerification({'valide': true, 'statut': 'EXPIREE'}),
-        'Expirée : ordonnance plus valable, ne pas délivrer.');
+        "Expirée : cette ordonnance n'est plus valable et ne doit pas être délivrée.");
     expect(avertissementVerification({'statut': ' expiree '}), isNotNull);
   });
 
@@ -124,5 +132,20 @@ void main() {
     expect(nomPraticien({'nomComplet': '  '}), isNull);
     expect(nomPraticien({'nomComplet': null}), isNull);
     expect(nomPraticien({}), isNull);
+  });
+
+  test("nomMedecinOrdonnance : le nom, sinon « Votre médecin » (jamais l'identifiant), comme le site", () {
+    expect(nomMedecinOrdonnance('Dr Amina Belkacem'), 'Dr Amina Belkacem');
+    expect(nomMedecinOrdonnance('  Dr Amina  '), 'Dr Amina');
+    expect(nomMedecinOrdonnance(null), 'Votre médecin');
+    expect(nomMedecinOrdonnance('   '), 'Votre médecin');
+  });
+
+  test('texteOuTiret : « - » pour une valeur absente ou vide, comme le site', () {
+    expect(texteOuTiret('1 comprimé matin et soir'), '1 comprimé matin et soir');
+    expect(texteOuTiret('  7 jours '), '7 jours');
+    expect(texteOuTiret(''), '-');
+    expect(texteOuTiret('   '), '-');
+    expect(texteOuTiret(null), '-');
   });
 }

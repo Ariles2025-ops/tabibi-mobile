@@ -20,9 +20,12 @@ import 'fiche_medecin_page.dart';
 /// Rendez-vous du patient connecte, avec annulation ; « Donner mon avis » sur les
 /// rendez-vous honores (ou « Avis donné » si l'avis existe deja).
 class MesRendezVousPage extends StatefulWidget {
-  const MesRendezVousPage({super.key, this.api = const ApiService(), this.auth});
+  const MesRendezVousPage({super.key, this.api = const ApiService(), this.auth, this.onTrouverPraticien});
 
   final ApiService api;
+
+  /// « Trouver un praticien » (comme sur le site) : ramene a la recherche. Sans lui, pas de bouton.
+  final VoidCallback? onTrouverPraticien;
 
   /// Session a utiliser ; par defaut la session partagee [session].
   final AuthService? auth;
@@ -161,7 +164,7 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
     if (token == null) return;
     try {
       await widget.api.annuler(identifiant(rdv['id']), token);
-      _message(t('Rendez-vous annulé', 'تم إلغاء الموعد'));
+      _message(t('Rendez-vous annulé.', 'تم إلغاء الموعد.'));
     } on ApiException catch (e) {
       if (e.nonAutorise) _auth.seDeconnecter();
       _message(e.message);
@@ -240,13 +243,10 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
     if (confirme != true) return;
     try {
       await widget.api.deplacer(identifiant(rdv['id']), identifiant(choisi['id']), token);
-      _message(t('Rendez-vous déplacé', 'تم نقل الموعد'));
+      _message(messageRendezVousDeplace(choisi['debut']));
     } on ApiException catch (e) {
       if (e.nonAutorise) _auth.seDeconnecter();
-      _message(e.conflit
-          ? t("Ce créneau vient d'être pris. Votre rendez-vous n'a pas changé : choisissez un autre créneau.",
-              'هذا الموعد حُجز للتوّ. لم يتغيّر موعدك: اختر موعدًا آخر.')
-          : e.message);
+      _message(e.conflit ? messageDeplacementRefuse(e.message) : e.message);
     } on Exception catch (e) {
       _message(messageErreur(e));
     }
@@ -328,11 +328,20 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            t("Aucun rendez-vous pour le moment. Trouvez un praticien depuis l'accueil et réservez en quelques secondes.",
-                'لا توجد مواعيد حاليًا. ابحث عن ممارس من الصفحة الرئيسية واحجز في ثوانٍ.'),
-            textAlign: TextAlign.center,
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+              t("Aucun rendez-vous pour le moment. Trouvez un praticien depuis l'accueil et réservez en quelques secondes.",
+                  'لا توجد مواعيد حاليًا. ابحث عن ممارس من الصفحة الرئيسية واحجز في ثوانٍ.'),
+              textAlign: TextAlign.center,
+            ),
+            if (widget.onTrouverPraticien != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: widget.onTrouverPraticien,
+                child: Text(t('Trouver un praticien', 'ابحث عن ممارس')),
+              ),
+            ],
+          ]),
         ),
       );
     }
@@ -342,7 +351,15 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
       if (classes.aVenir.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Text(t('Aucun rendez-vous à venir.', 'لا توجد مواعيد قادمة.')),
+          child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(t('Aucun rendez-vous à venir.', 'لا توجد مواعيد قادمة.')),
+            const SizedBox(width: 8),
+            if (widget.onTrouverPraticien != null)
+              TextButton(
+                onPressed: widget.onTrouverPraticien,
+                child: Text(t('Trouver un praticien', 'ابحث عن ممارس')),
+              ),
+          ]),
         ),
       for (final rdv in classes.aVenir) _ligne(rdv, avecAnnee: false),
       if (classes.passes.isNotEmpty) ...[

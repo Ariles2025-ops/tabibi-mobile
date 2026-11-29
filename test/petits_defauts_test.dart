@@ -10,6 +10,15 @@ import 'package:tabibi_mobile/utils/profil.dart';
 void main() {
   tearDown(() => Langue.courante.value = Langue.francais);
 
+  test('messagerie : réservée aux patients et médecins, comme le site', () {
+    expect(peutUtiliserMessagerie({'PATIENT'}), isTrue);
+    expect(peutUtiliserMessagerie({'MEDECIN'}), isTrue);
+    expect(peutUtiliserMessagerie({'SECRETAIRE', 'PATIENT'}), isTrue);
+    expect(peutUtiliserMessagerie({'SECRETAIRE'}), isFalse);
+    expect(peutUtiliserMessagerie({'PHARMACIE'}), isFalse);
+    expect(peutUtiliserMessagerie({}), isTrue); // hors connexion
+  });
+
   test('409 de reservation : texte arabe en arabe, texte du serveur en français', () {
     const serveur = "Ce créneau n'est plus disponible.";
     expect(traduireErreurServeur(409, serveur), serveur);
@@ -49,6 +58,12 @@ void main() {
     expect(messageAucunMedecin(), 'Aucun médecin trouvé. Essayez un autre nom ou une autre wilaya.');
     Langue.courante.value = Langue.arabe;
     expect(messageAucunMedecin(), 'لم نعثر على أي طبيب. جرّب اسمًا آخر أو ولاية أخرى.');
+  });
+
+  test('échec de la page suivante de résultats : même phrase que le site (FR et AR)', () {
+    expect(messageEchecSuiteMedecins(), 'Impossible de charger la suite. Réessayez.');
+    Langue.courante.value = Langue.arabe;
+    expect(messageEchecSuiteMedecins(), 'تعذّر تحميل المزيد. أعد المحاولة.');
   });
 
   test('fiche sans nomComplet ni debut : pas de plantage', () {

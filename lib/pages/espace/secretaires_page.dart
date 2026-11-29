@@ -31,6 +31,9 @@ class _SecretairesPageState extends State<SecretairesPage> with AppelsEspace {
   bool _envoiEnCours = false;
 
   @override
+  String libelleChargement(ApiException e) => messageChargement(e, PublicPage.medecins);
+
+  @override
   void initState() {
     super.initState();
     if (auth.estConnecte) recharger();
@@ -70,7 +73,7 @@ class _SecretairesPageState extends State<SecretairesPage> with AppelsEspace {
       await recharger();
     } on ApiException catch (e) {
       if (e.nonAutorise) auth.seDeconnecter();
-      if (mounted) setState(() => _erreurFormulaire = e.message);
+      if (mounted) setState(() => _erreurFormulaire = messageInvitationSecretaire(e));
       if (e.statusCode == 409) await recharger();
     } on Exception catch (e) {
       if (mounted) setState(() => _erreurFormulaire = messageErreur(e));
@@ -177,7 +180,9 @@ class _SecretairesPageState extends State<SecretairesPage> with AppelsEspace {
                   ].where((x) => x.isNotEmpty).join('\n')),
                   trailing: TextButton(
                     onPressed: () => _retirer(r),
-                    child: Text(t('Retirer', 'إزالة')),
+                    child: Text(invitationEnAttente(r)
+                        ? t("Annuler l'invitation", 'إلغاء الدعوة')
+                        : t('Retirer', 'إزالة')),
                   ),
                 ),
               ),

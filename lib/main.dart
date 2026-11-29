@@ -26,6 +26,7 @@ import 'services/session.dart';
 import 'utils/espace_pro.dart';
 import 'utils/identifiants.dart';
 import 'utils/notifications.dart';
+import 'utils/liens_appli.dart';
 import 'utils/praticien.dart';
 import 'widgets/composants.dart';
 import 'widgets/selecteur_langue.dart';
@@ -99,6 +100,15 @@ class _TabibiAppState extends State<TabibiApp> {
       supportedLocales: const [Locale('fr'), Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: CoqueApp(api: widget.api, auth: widget.auth),
+      // Lien profond https://ndawik.com/medecins/{id} : ouvre la fiche au-dessus de l'accueil.
+      onGenerateRoute: (reglages) {
+        final id = medecinIdDepuisRoute(reglages.name);
+        if (id == null) return null;
+        return MaterialPageRoute<void>(
+          settings: reglages,
+          builder: (_) => FicheMedecinPage(medecinId: id, api: widget.api, auth: widget.auth),
+        );
+      },
     );
   }
 }
@@ -125,6 +135,11 @@ class _RecherchePageState extends State<RecherchePage> {
   final _nom = TextEditingController();
   String? _specialite;
   String? _wilaya;
+  String? _commune;
+
+  /// Communes proposees pour la wilaya choisie (GET /api/medecins/communes) ; vide sinon.
+  List<String> _communes = [];
+  int _seqCommunes = 0;
   List<Map<String, dynamic>> _resultats = [];
   bool _charge = false;
 
@@ -133,6 +148,10 @@ class _RecherchePageState extends State<RecherchePage> {
 
   /// Message affiche a la place de la liste quand la recherche echoue (reseau, delai...).
   String? _erreur;
+
+  /// Vrai quand l'erreur vient du chargement de la page suivante : « Réessayer » recharge alors
+  /// la suite (les résultats déjà affichés sont conservés), pas la recherche entière.
+  bool _erreurSuite = false;
 
   /// Nombre de notifications non lues ; null tant qu'il est inconnu (hors connexion, echec).
   int? _nonLues;
@@ -149,6 +168,23 @@ class _RecherchePageState extends State<RecherchePage> {
   /// Numero de la derniere demande : une reponse plus ancienne est ignoree.
   int _seq = 0;
 
+  /// Remet la commune a zero et recharge la liste des communes (wilaya ou specialite change).
+  Future<void> _chargerCommunes() async {
+    final id = ++_seqCommunes;
+    setState(() {
+      _commune = null;
+      _communes = [];
+    });
+    final wilaya = _wilaya;
+    if (wilaya == null) return;
+    try {
+      final liste = await widget.api.communes(specialite: _specialite, wilaya: wilaya);
+      if (mounted && id == _seqCommunes) setState(() => _communes = liste);
+    } on Exception {
+      // Liste indisponible : pas de menu, la recherche par wilaya reste possible.
+    }
+  }
+
   /// Lance la recherche ; avec [suite], ajoute la page suivante aux resultats affiches.
   Future<void> _rechercher({bool suite = false}) async {
     final page = suite ? _page + 1 : 0;
@@ -157,11 +193,13 @@ class _RecherchePageState extends State<RecherchePage> {
     setState(() {
       _charge = true;
       _erreur = null;
+      _erreurSuite = false;
     });
     try {
       final r = await widget.api.rechercherMedecins(
           specialite: _specialite,
           wilaya: _wilaya,
+          commune: _commune,
           q: _nom.text,
           page: page,
           surTotal: (n) => total = n);
@@ -176,7 +214,8 @@ class _RecherchePageState extends State<RecherchePage> {
     } on Exception catch (e) {
       if (mounted && id == _seq) {
         setState(() {
-          _erreur = messageErreur(e);
+          _erreurSuite = suite;
+          _erreur = suite ? messageEchecSuiteMedecins() : messageErreur(e);
           if (!suite) {
             _resultats = [];
             _total = null;
@@ -322,7 +361,11 @@ class _RecherchePageState extends State<RecherchePage> {
   Future<void> _ouvrirListesAttente() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => MesListesAttentePage(api: widget.api, auth: _auth),
+        builder: (ctx) => MesListesAttentePage(
+          api: widget.api,
+          auth: _auth,
+          onTrouverPraticien: () => Navigator.of(ctx).pop(),
+        ),
       ),
     );
     await _apresRetour();
@@ -386,6 +429,7 @@ class _RecherchePageState extends State<RecherchePage> {
 
   void _choisirSpecialite(String slug) {
     setState(() => _specialite = _specialite == slug ? null : slug);
+    _chargerCommunes();
     _rechercher();
   }
 
@@ -431,7 +475,9 @@ class _RecherchePageState extends State<RecherchePage> {
                     const SizedBox(height: 12),
                     if (_charge) const LinearProgressIndicator(),
                     if (_erreur != null)
-                      VueErreur(message: _erreur!, onReessayer: _rechercher),
+                      VueErreur(
+                          message: _erreur!,
+                          onReessayer: () => _rechercher(suite: _erreurSuite)),
                     if (_recherchee &&
                         !_charge &&
                         _erreur == null &&
@@ -585,6 +631,7 @@ class _RecherchePageState extends State<RecherchePage> {
                                 ],
                                 onChanged: (v) {
                                   setState(() => _specialite = v);
+                                  _chargerCommunes();
                                   _rechercher();
                                 },
                               ),
@@ -609,11 +656,36 @@ class _RecherchePageState extends State<RecherchePage> {
                                 ],
                                 onChanged: (v) {
                                   setState(() => _wilaya = v);
+                                  _chargerCommunes();
                                   _rechercher();
                                 },
                               ),
                             ),
                           ]),
+                          if (_wilaya != null && _communes.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String>(
+                              key: ValueKey('commune-$_wilaya-$_commune'),
+                              initialValue: _commune,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                  labelText: t('Commune', 'البلدية')),
+                              items: [
+                                DropdownMenuItem<String>(
+                                    value: null,
+                                    child: Text(t('Toutes', 'الكل'))),
+                                for (final c in _communes)
+                                  DropdownMenuItem(
+                                      value: c,
+                                      child: Text(c,
+                                          overflow: TextOverflow.ellipsis)),
+                              ],
+                              onChanged: (v) {
+                                setState(() => _commune = v);
+                                _rechercher();
+                              },
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           SizedBox(
                             width: double.infinity,
@@ -1026,12 +1098,19 @@ class _CoqueAppState extends State<CoqueApp> {
       pro
           ? _reservePatient(t('Mes rendez-vous', 'مواعيدي'))
           : MesRendezVousPage(
-              key: ValueKey('rdv-$_visite'), api: widget.api, auth: auth),
+              key: ValueKey('rdv-$_visite'),
+              api: widget.api,
+              auth: auth,
+              onTrouverPraticien: () => setState(() => _onglet = 0)),
       pro
           ? _reservePatient(t('Mes ordonnances', 'وصفاتي الطبية'))
           : MesOrdonnancesPage(
               key: ValueKey('ord-$_visite'), api: widget.api, auth: auth),
-      ComptePage(key: ValueKey('compte-$_visite'), api: widget.api, auth: auth),
+      ComptePage(
+          key: ValueKey('compte-$_visite'),
+          api: widget.api,
+          auth: auth,
+          onTrouverPraticien: () => setState(() => _onglet = 0)),
     ];
     return Scaffold(
       body: IndexedStack(index: _onglet, children: pages),
