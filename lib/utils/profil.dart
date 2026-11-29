@@ -3,6 +3,7 @@
 
 import '../i18n/langue.dart';
 import '../models/profil.dart';
+import '../services/api_service.dart';
 import 'dates.dart';
 
 /// Libelles des langues de l'interface, par code accepte par l'API et dans l'ordre du menu :
@@ -16,7 +17,7 @@ const Map<String, String> libellesLangues = {
 
 /// Message affiche quand le telephone saisi n'est pas un numero algerien valide.
 String get messageTelephoneInvalide => t(
-    'Le téléphone doit compter 9 à 10 chiffres et commencer par 0 (ex. 0550123456).',
+    'Le téléphone doit être un numéro algérien de 9 à 10 chiffres commençant par 0 (ex. 0550123456).',
     'يجب أن يتكوّن رقم الهاتف من 9 إلى 10 أرقام وأن يبدأ بـ 0 (مثال: 0550123456).');
 
 /// Numero algerien, mobile (« 0550123456 ») ou fixe (« 021123456 ») : chiffres seulement,
@@ -43,7 +44,7 @@ bool telephoneValide(String? telephone) {
 
 /// « 14 mai 1990 » ; « Non renseignée » sans date.
 String libelleDateNaissance(DateTime? dateNaissance) =>
-    dateNaissance == null ? t('Non renseignée', 'غير محدّد') : formaterJour(dateNaissance);
+    dateNaissance == null ? t('Non renseignée', 'غير محدّدة') : formaterJour(dateNaissance);
 
 /// « Mis à jour le jeu. 4 dec. 09:00 » ; « Profil non enregistré » tant que le serveur n'a
 /// jamais date le profil.
@@ -53,3 +54,29 @@ String libelleMiseAJour(Profil profil) {
   return t('Mis à jour le ${formaterDateHeure(misAJourLe)}',
       'آخر تحديث في ${formaterDateHeure(misAJourLe)}');
 }
+
+/// Message d'échec de « Supprimer mon compte », comme le site : le libellé de l'API pour un
+/// refus (4xx) ; sinon (serveur indisponible, trop de demandes, réseau) l'invitation à réessayer
+/// ou à écrire à contact@ndawik.com, pour ne jamais laisser l'utilisateur sans issue.
+String messageEchecSuppressionCompte(Object erreur) {
+  if (erreur is ApiException && erreur.statusCode < 500 && erreur.statusCode != 429) {
+    return erreur.message;
+  }
+  return t('La suppression a échoué. Réessayez ou écrivez à contact@ndawik.com.',
+      'فشل الحذف. أعد المحاولة أو راسلنا على contact@ndawik.com.');
+}
+
+/// Texte de confirmation de « Supprimer mon compte », identique à celui du site (page Mon compte) :
+/// ce qui est effacé, ce qui est annulé et ce qui est conservé (ordonnances, journal de sécurité,
+/// rendez-vous passés sans lien avec le patient, note des avis), et ce qui change pour un médecin.
+String texteConfirmationSuppressionCompte() => t(
+    'Votre compte et vos données personnelles (profil, messages, listes d\'attente) sont effacés '
+        'définitivement, et vos rendez-vous à venir sont annulés. Les ordonnances et le journal de '
+        'sécurité sont conservés le temps exigé par la loi. Vos rendez-vous passés restent, sans '
+        'aucun lien avec vous, dans l\'agenda du médecin, et la note (sans commentaire) de vos avis '
+        'est conservée. Médecin : vos rendez-vous à venir sont annulés (patients prévenus) et votre '
+        'fiche publique est retirée.',
+    'يُحذف حسابك وبياناتك الشخصية (الملف الشخصي والرسائل وقوائم الانتظار) نهائيًا، وتُلغى مواعيدك '
+        'القادمة. يُحتفظ بالوصفات الطبية وسجل الأمان للمدة التي يفرضها القانون. تبقى مواعيدك '
+        'السابقة، دون أي صلة بك، في أجندة الطبيب، ويُحتفظ بتقييم (النجوم) آرائك دون التعليق. '
+        'الطبيب: تُلغى مواعيدك القادمة (ويُبلَّغ المرضى) وتُسحب صفحتك العامة.');

@@ -1,16 +1,35 @@
 import 'package:flutter/material.dart';
 
 import '../i18n/langue.dart';
+import '../models/besoin_medicament.dart';
+import '../models/conversation.dart';
 import '../models/notification.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../config/lancement.dart';
 import '../utils/notifications.dart';
 import '../widgets/vue_connexion.dart';
 import '../widgets/vue_erreur.dart';
+import 'conversation_page.dart';
+import 'dawini_page.dart';
+import 'detail_ordonnance_page.dart';
+import 'espace/agenda_page.dart';
+import 'espace/avis_medecin_page.dart';
+import 'espace/cabinet_pages.dart';
+import 'espace/candidature_page.dart';
+import 'espace/secretaires_page.dart';
+import 'fiche_medecin_page.dart';
+import 'mes_avis_page.dart';
+import 'mes_conversations_page.dart';
+import 'mes_listes_attente_page.dart';
+import 'mes_ordonnances_page.dart';
+import 'mes_rendez_vous_page.dart';
+import 'reponses_besoin_page.dart';
+import 'mes_teleconsultations_page.dart';
 
 /// Notifications de l'utilisateur connecte : sujet (en gras tant qu'elle n'est pas lue),
-/// message et date ; un toucher marque la notification lue, l'AppBar permet de tout marquer lu.
+/// message et date ; un toucher marque la notification lue (si besoin) puis ouvre la page de son lien, l'AppBar permet de tout marquer lu.
 class MesNotificationsPage extends StatefulWidget {
   const MesNotificationsPage({super.key, this.api = const ApiService(), this.auth});
 
@@ -104,6 +123,99 @@ class _MesNotificationsPageState extends State<MesNotificationsPage> {
     } finally {
       if (mounted) setState(() => _enCours = null); // rebatit aussi si la session a expire
     }
+  }
+
+  /// Toucher : marque lue si besoin, puis ouvre l'ecran du lien (meme si deja lue).
+  Future<void> _ouvrir(NotificationUtilisateur n) async {
+    await _marquerLue(n);
+    final cible = cibleDuLien(n.lien);
+    if (cible == null || !mounted) return;
+    final ecran = await _ecran(cible);
+    if (ecran == null || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+  }
+
+  Future<Widget?> _ecran(CibleNotification cible) async {
+    final id = cible.id ?? '';
+    switch (cible.type) {
+      case TypeCible.rendezVous:
+        return MesRendezVousPage(api: widget.api, auth: _auth);
+      case TypeCible.ordonnances:
+        return MesOrdonnancesPage(api: widget.api, auth: _auth);
+      case TypeCible.ordonnance:
+        return DetailOrdonnancePage(ordonnanceId: id, api: widget.api, auth: _auth);
+      case TypeCible.medecin:
+        return FicheMedecinPage(medecinId: id, api: widget.api, auth: _auth);
+      case TypeCible.dawini:
+        return DawiniPage(api: widget.api, auth: _auth);
+      case TypeCible.besoin:
+        final besoin = await _besoin(id);
+        return besoin == null
+            ? DawiniPage(api: widget.api, auth: _auth)
+            : ReponsesBesoinPage(besoin: besoin, api: widget.api, auth: _auth);
+      case TypeCible.avis:
+        return MesAvisPage(api: widget.api, auth: _auth);
+      case TypeCible.listeAttente:
+        return MesListesAttentePage(api: widget.api, auth: _auth);
+      case TypeCible.agenda:
+        return AgendaPage(api: widget.api, auth: _auth);
+      case TypeCible.avisMedecin:
+        return AvisMedecinPage(api: widget.api, auth: _auth);
+      case TypeCible.secretaires:
+        return SecretairesPage(api: widget.api, auth: _auth);
+      case TypeCible.candidature:
+        return CandidaturePage(api: widget.api, auth: _auth);
+      case TypeCible.cabinets:
+        return CabinetsPage(api: widget.api, auth: _auth);
+      case TypeCible.invitations:
+        return InvitationsCabinetPage(api: widget.api, auth: _auth);
+      case TypeCible.teleconsultations:
+        // Visio « Bientôt » : rien a ouvrir tant qu'elle est fermee.
+        return visioActive ? MesTeleconsultationsPage(api: widget.api, auth: _auth) : null;
+      case TypeCible.conversations:
+        return MesConversationsPage(api: widget.api, auth: _auth);
+      case TypeCible.conversation:
+        final conversation = await _conversation(id);
+        return conversation == null
+            ? MesConversationsPage(api: widget.api, auth: _auth)
+            : ConversationPage(
+                conversation: conversation,
+                nomMedecin: await titrePourMedecin(widget.api, _auth, conversation),
+                api: widget.api,
+                auth: _auth,
+              );
+    }
+  }
+
+  /// Retrouve une demande de medicament du patient par identifiant ; null si introuvable
+  /// ou en cas d'echec (repli sur la liste des demandes).
+  Future<BesoinMedicament?> _besoin(String id) async {
+    final token = _auth.accessToken;
+    if (token == null) return null;
+    try {
+      for (final b in await widget.api.mesBesoins(token)) {
+        final besoin = BesoinMedicament.fromJson(b);
+        if (besoin.id == id) return besoin;
+      }
+    } on Exception {
+      // Repli sur la liste des demandes.
+    }
+    return null;
+  }
+
+  /// Retrouve une conversation par identifiant ; null si introuvable ou en cas d'echec.
+  Future<Conversation?> _conversation(String id) async {
+    final token = _auth.accessToken;
+    if (token == null) return null;
+    try {
+      for (final c in await widget.api.mesConversations(token)) {
+        final conversation = Conversation.fromJson(c);
+        if (conversation.id == id) return conversation;
+      }
+    } on Exception {
+      // Repli sur la liste des conversations.
+    }
+    return null;
   }
 
   /// Marque lues toutes les notifications (POST /api/notifications/toutes-lues).
@@ -203,9 +315,21 @@ class _MesNotificationsPageState extends State<MesNotificationsPage> {
         ],
       ),
       isThreeLine: true,
-      trailing: _actionLecture(n),
-      onTap: n.lue ? null : () => _marquerLue(n),
+      trailing: _suffixe(n),
+      onTap: () => _ouvrir(n),
     );
+  }
+
+  /// « Voir → » quand la notification ouvre un ecran (comme sur le site), puis le bouton de lecture.
+  Widget? _suffixe(NotificationUtilisateur n) {
+    final action = _actionLecture(n);
+    if (!ouvreUnEcran(n.lien, visioActive: visioActive)) return action;
+    final voir = Text(
+      t('Voir →', 'عرض ←'),
+      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+    );
+    if (action == null) return voir;
+    return Row(mainAxisSize: MainAxisSize.min, children: [voir, action]);
   }
 
   /// Bouton « Marquer comme lue » d'une notification non lue (indicateur pendant l'envoi).

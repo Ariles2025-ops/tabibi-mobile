@@ -76,7 +76,9 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
       if (!mounted) return;
       // Jeton expire : retour au bouton « Se connecter ».
       if (e.nonAutorise) _auth.seDeconnecter();
-      setState(() => _erreur = e.message);
+      setState(() => _erreur = messageChargementRefuse(e.statusCode, e.message,
+          refus: t('Vous n\'avez pas accès à cette ordonnance.', 'ليس لديك صلاحية الاطلاع على هذه الوصفة.'),
+          introuvable: t('Ordonnance introuvable.', 'الوصفة غير موجودة.')));
     } on Exception catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
@@ -85,17 +87,17 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
   }
 
   /// Nom du praticien (endpoint public, identifiant UUID en texte) ; un echec n'empeche pas
-  /// l'affichage : « Médecin » et l'identifiant abrege sont montres a la place.
+  /// l'affichage : « Votre médecin » est montre a la place, comme le site (jamais l'identifiant).
   Future<String> _resoudreNomMedecin(Map<String, dynamic> ordonnance) async {
     final id = identifiant(ordonnance['medecinId']);
-    if (id.isEmpty) return libelleMedecin(id);
+    if (id.isEmpty) return nomMedecinOrdonnance(null);
     try {
       final Object? nom = (await widget.api.medecin(id))['nomComplet'];
-      if (nom is String && nom.isNotEmpty) return nom;
+      if (nom is String && nom.trim().isNotEmpty) return nomMedecinOrdonnance(nom);
     } on Exception {
       // Fiche indisponible : libelle de repli ci-dessous.
     }
-    return libelleMedecin(id);
+    return nomMedecinOrdonnance(null);
   }
 
   Future<void> _copier(String code) async {
@@ -155,7 +157,9 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
                         : null)),
           ),
         const SizedBox(height: 8),
-        _carteCode(context, '${ordonnance['codeVerification'] ?? ''}'),
+        _carteCode(context, '${ordonnance['codeVerification'] ?? ''}',
+            aPresenter: !['ANNULEE', 'DELIVREE']
+                .contains('${ordonnance['statut'] ?? ''}'.trim().toUpperCase())),
         const SizedBox(height: 24),
         Text(t('Médicaments', 'الأدوية'), style: texte.titleMedium),
         const SizedBox(height: 8),
@@ -168,13 +172,13 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
 
   /// « Emise le jeu. 4 dec. 09:00 · Emise » (statut omis s'il est absent).
   String _sousTitre(Map<String, dynamic> ordonnance) {
-    final date = '${t('Émise le', 'صدرت في')} ${dateEmission(ordonnance)}';
+    final date = libelleEmission(ordonnance);
     final statut = libelleStatut(ordonnance['statut']);
     return statut.isEmpty ? date : '$date · $statut';
   }
 
   /// Code de verification en grand, selectionnable, avec bouton de copie.
-  Widget _carteCode(BuildContext context, String code) {
+  Widget _carteCode(BuildContext context, String code, {bool aPresenter = true}) {
     final couleurs = Theme.of(context).colorScheme;
     final texte = Theme.of(context).textTheme;
     return Card(
@@ -205,12 +209,15 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
                 ),
               ],
             ),
+            if (aPresenter) ...[
             const SizedBox(height: 4),
             Text(
               t('À présenter en pharmacie ; vérifiable sans compte via « Vérifier une ordonnance ».',
                   'يُقدَّم في الصيدلية؛ ويمكن التحقق منه دون حساب عبر « التحقق من وصفة ».'),
+              key: const ValueKey('a-presenter-pharmacie'),
               style: texte.bodySmall,
             ),
+            ],
           ],
         ),
       ),
@@ -237,9 +244,9 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
               ],
             ),
             const SizedBox(height: 8),
-            Text('${t('Posologie', 'الجرعة')} : ${ligne['posologie'] ?? '-'}'),
+            Text('${t('Posologie', 'الجرعة')} : ${texteOuTiret(ligne['posologie'])}'),
             const SizedBox(height: 4),
-            Text('${t('Durée', 'المدة')} : ${ligne['duree'] ?? '-'}'),
+            Text('${t('Durée', 'المدة')} : ${texteOuTiret(ligne['duree'])}'),
           ],
         ),
       ),

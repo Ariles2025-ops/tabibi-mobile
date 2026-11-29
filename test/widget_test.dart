@@ -34,6 +34,21 @@ class FakeApiServiceOrdonnanceAnnulee extends FakeApiService {
       {'valide': true, 'emiseLe': '2026-12-03T10:15:00', 'statut': 'ANNULEE'};
 }
 
+/// Vue médecin de la messagerie : `/api/medecin/patients` renvoie le patient de la conversation
+/// (ou rien si [vide]).
+class FakeApiServiceMedecinMessagerie extends FakeApiService {
+  const FakeApiServiceMedecinMessagerie({this.vide = false});
+
+  final bool vide;
+
+  @override
+  Future<List<Map<String, dynamic>>> patientsMedecin(String token) async => vide
+      ? []
+      : [
+          {'patientId': FakeApiService.sujetPatient, 'nomComplet': 'Karim Haddad'}
+        ];
+}
+
 class FakeApiService extends ApiService {
   const FakeApiService();
 
@@ -80,7 +95,10 @@ class FakeApiService extends ApiService {
   Future<List<Map<String, dynamic>>> rechercherMedecins({
     String? specialite,
     String? wilaya,
+    String? commune,
     String? q,
+    int page = 0,
+    void Function(int total)? surTotal,
   }) async =>
       [await medecin(medecinDemo)];
 
@@ -413,7 +431,7 @@ class FakeApiService extends ApiService {
   }) =>
       {
         'id': id,
-        'rendezVousId': rdvHonore,
+        'rendezVousId': 'f0f0f0f0-0000-4000-8000-0000000000ff', // sans date : pas de fenetre
         'patientId': sujetPatient,
         'medecinId': medecinDemo,
         'statut': statut,
@@ -493,6 +511,32 @@ class FakeApiServiceMessagerie extends FakeApiService {
   }
 }
 
+/// Variante dont tous les messages ont une date de lecture : « · lu » ne s'affiche que sur les miens.
+class FakeApiServiceLu extends FakeApiService {
+  FakeApiServiceLu();
+
+  @override
+  Future<List<Map<String, dynamic>>> messages(String conversationId, String token) async => [
+        for (final m in await super.messages(conversationId, token)) {...m, 'luLe': '2026-12-01T10:00:00'},
+      ];
+}
+
+/// Variante dont l'envoi echoue avec le statut [statut] (403 : rendez-vous trop ancien, 409 : fermee)
+/// et qui compte les fermetures demandees par le medecin.
+class FakeApiServiceEnvoiRefuse extends FakeApiService {
+  FakeApiServiceEnvoiRefuse(this.statut);
+
+  final int statut;
+  int fermetures = 0;
+
+  @override
+  Future<Map<String, dynamic>> envoyerMessage(String c, String contenu, String token) async =>
+      throw ApiException(statut, 'refuse');
+
+  @override
+  Future<void> fermerConversation(String conversationId, String token) async => fermetures++;
+}
+
 /// Variante d'un patient sans rendez-vous avec le praticien : la messagerie est refusee (403).
 class FakeApiServiceSansRendezVous extends FakeApiService {
   const FakeApiServiceSansRendezVous();
@@ -500,6 +544,15 @@ class FakeApiServiceSansRendezVous extends FakeApiService {
   @override
   Future<Map<String, dynamic>> ouvrirConversation(String medecinId, String token) async =>
       throw const ApiException(403, 'Aucun rendez-vous avec ce medecin');
+}
+
+/// Variante dont le compte connecte est un medecin (GET /api/moi -> roles MEDECIN).
+class FakeApiServiceCompteMedecin extends FakeApiService {
+  const FakeApiServiceCompteMedecin();
+
+  @override
+  Future<Map<String, dynamic>> moi(String token) async =>
+      {'sujet': 'm1', 'nom': 'dr', 'roles': ['MEDECIN']};
 }
 
 /// Variante dont l'annuaire ne repond plus (404 sur la fiche publique) : les ecrans montrent
@@ -510,6 +563,69 @@ class FakeApiServiceSansFiche extends FakeApiService {
   @override
   Future<Map<String, dynamic>> medecin(String id) async =>
       throw const ApiException(404, 'Praticien introuvable');
+}
+
+/// Fiche complete : adresse, telephone, horaires, presentation et langues.
+class FakeApiServiceFicheComplete extends FakeApiService {
+  const FakeApiServiceFicheComplete();
+
+  @override
+  Future<Map<String, dynamic>> medecin(String id) async => {
+        ...await super.medecin(id),
+        'adresse': '12 rue Didouche Mourad, Alger',
+        'telephoneCabinet': '023 45 67 89',
+        'horaires': 'Dim-Jeu 9h-17h',
+        'presentation': 'Cardiologue depuis 15 ans.',
+        'langues': ['fr', 'ar'],
+      };
+}
+
+/// Fiche avec champs vides ou nuls : aucune ligne ne doit apparaitre.
+class FakeApiServiceFicheVide extends FakeApiService {
+  const FakeApiServiceFicheVide();
+
+  @override
+  Future<Map<String, dynamic>> medecin(String id) async => {
+        ...await super.medecin(id),
+        'adresse': null,
+        'telephoneCabinet': '  ',
+        'horaires': '',
+        'presentation': null,
+        'langues': [],
+      };
+}
+
+/// Aucun rendez-vous ni ordonnance : textes vides comme sur le site.
+class FakeApiServiceVide extends FakeApiService {
+  const FakeApiServiceVide();
+
+  @override
+  Future<List<Map<String, dynamic>>> mesRendezVous(String token) async => [];
+
+  @override
+  Future<List<Map<String, dynamic>>> mesOrdonnances(String token) async => [];
+}
+
+/// Seulement un rendez-vous passe : la section « À venir » le dit.
+class FakeApiServiceSeulementPasse extends FakeApiService {
+  const FakeApiServiceSeulementPasse();
+
+  @override
+  Future<List<Map<String, dynamic>>> mesRendezVous(String token) async => [
+        FakeApiService._rendezVous(FakeApiService.rdvHonore, 'HONORE', '2026-09-01T09:00:00'),
+      ];
+}
+
+/// Ordonnance annulee par le medecin, avec motif.
+class FakeApiServiceOrdonnanceAnnuleeMotif extends FakeApiService {
+  const FakeApiServiceOrdonnanceAnnuleeMotif();
+
+  @override
+  Future<Map<String, dynamic>> ordonnance(String id, String token) async => {
+        ...await super.ordonnance(id, token),
+        'statut': 'ANNULEE',
+        'motifAnnulation': 'Erreur de dose',
+      };
 }
 
 /// Variante qui conserve les avis deposes : « Mes rendez-vous » les voit au rechargement.
@@ -547,6 +663,32 @@ class FakeApiServiceAvisDejaDonne extends FakeApiService {
     String token,
   ) async =>
       throw const ApiException(409, 'Un avis existe deja pour ce rendez-vous');
+}
+
+/// Variante pour « Déplacer » : un creneau libre lointain ; [conflit] simule un creneau pris (409).
+class FakeApiServiceDeplacer extends FakeApiService {
+  FakeApiServiceDeplacer({this.conflit = false});
+
+  final bool conflit;
+  final List<String> deplacements = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> creneaux(String medecinId) async => [
+        {
+          'id': FakeApiService.creneauLibre,
+          'medecinId': medecinId,
+          'debut': '2099-12-03T09:00:00',
+          'dureeMinutes': 30,
+          'disponible': true,
+        },
+      ];
+
+  @override
+  Future<Map<String, dynamic>> deplacer(String rdvId, String nouveauCreneauId, String token) async {
+    if (conflit) throw const ApiException(409, 'Créneau déjà pris');
+    deplacements.add('$rdvId>$nouveauCreneauId');
+    return {'id': rdvId};
+  }
 }
 
 /// Variante qui conserve les demandes publiees et les clotures demandees.
@@ -606,16 +748,20 @@ class FakeApiServiceSansAvis extends FakeApiService {
 /// Variante qui conserve les inscriptions en liste d'attente demandees et les retraits ;
 /// une inscription retiree disparait de « mes inscriptions ».
 class FakeApiServiceListeAttente extends FakeApiService {
-  FakeApiServiceListeAttente();
+  FakeApiServiceListeAttente({this.dejaInscrit = true});
 
+  /// Faux : « mes inscriptions » est vide tant qu'on ne s'est pas inscrit.
+  final bool dejaInscrit;
   final List<String> inscriptions = [];
   final List<String> retraits = [];
 
   @override
   Future<List<Map<String, dynamic>>> mesInscriptionsAttente(String token) async =>
-      (await super.mesInscriptionsAttente(token))
-          .where((i) => !retraits.contains(i['id']))
-          .toList();
+      dejaInscrit
+          ? (await super.mesInscriptionsAttente(token))
+              .where((i) => !retraits.contains(i['id']))
+              .toList()
+          : [];
 
   @override
   Future<Map<String, dynamic>> inscrireListeAttente(String medecinId, String token) async {
@@ -634,6 +780,9 @@ class FakeApiServiceDejaInscrit extends FakeApiService {
   const FakeApiServiceDejaInscrit();
 
   @override
+  Future<List<Map<String, dynamic>>> mesInscriptionsAttente(String token) async => [];
+
+  @override
   Future<Map<String, dynamic>> inscrireListeAttente(String medecinId, String token) async =>
       throw const ApiException(409, "Vous etes deja inscrit sur la liste d'attente de ce medecin.");
 }
@@ -648,6 +797,19 @@ class FakeApiServiceRdvExistant extends FakeApiService {
   @override
   Future<Map<String, dynamic>> reserverCreneau(String creneauId, String token) async =>
       throw const ApiException(409, message);
+}
+
+/// Variante qui compte les reservations envoyees.
+class FakeApiServiceReservations extends FakeApiService {
+  FakeApiServiceReservations();
+
+  final List<String> reserves = [];
+
+  @override
+  Future<Map<String, dynamic>> reserverCreneau(String creneauId, String token) async {
+    reserves.add(creneauId);
+    return {};
+  }
 }
 
 /// Variante qui conserve les profils enregistres (corps envoyes a PUT /api/moi/profil).
@@ -733,6 +895,75 @@ void main() {
     expect(find.text('Réserver'), findsOneWidget);
   });
 
+  testWidgets('mes rendez-vous et mes ordonnances vides : texte comme sur le site', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MesRendezVousPage(api: const FakeApiServiceVide(), auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Aucun rendez-vous pour le moment.'), findsOneWidget);
+    expect(find.textContaining('Trouvez un praticien'), findsOneWidget);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MesOrdonnancesPage(api: const FakeApiServiceVide(), auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune ordonnance pour le moment.'), findsOneWidget);
+  });
+
+  testWidgets('mes rendez-vous vides : « Trouver un praticien » ramene a la recherche, comme le site',
+      (tester) async {
+    var clics = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: MesRendezVousPage(
+          api: const FakeApiServiceVide(), auth: sessionConnectee(), onTrouverPraticien: () => clics++),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trouver un praticien'));
+    expect(clics, 1);
+  });
+
+  testWidgets("mes rendez-vous : « Aucun rendez-vous à venir. » s'il ne reste que du passe",
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MesRendezVousPage(api: const FakeApiServiceSeulementPasse(), auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('À venir'), findsOneWidget);
+    expect(find.text('Aucun rendez-vous à venir.'), findsOneWidget);
+    expect(find.text('Passés'), findsOneWidget);
+    expect(find.text('Trouver un praticien'), findsNothing); // sans accueil vers lequel revenir
+  });
+
+  testWidgets(
+      "mes rendez-vous : « Voir la fiche », « Reprendre rendez-vous » (passés) et « Non, garder » comme sur le site",
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MesRendezVousPage(api: const FakeApiServiceSeulementPasse(), auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Reprendre rendez-vous'), findsWidgets);
+    await tester.tap(find.text('Reprendre rendez-vous').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FicheMedecinPage), findsOneWidget);
+
+    // Repart d'un arbre vide : sinon la fiche ouverte reste empilee dans le meme MaterialApp.
+    await tester.pumpWidget(const SizedBox.shrink());
+    final api = FakeApiServiceDeplacer();
+    await tester.pumpWidget(MaterialApp(
+      home: MesRendezVousPage(api: api, auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Voir la fiche'), findsWidgets);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Non, garder'));
+    await tester.pumpAndSettle();
+    expect(find.text('Annuler ce rendez-vous ?'), findsNothing);
+    await tester.tap(find.text('Voir la fiche').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FicheMedecinPage), findsOneWidget);
+  });
+
   testWidgets('mes ordonnances sans jeton propose de se connecter', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: MesOrdonnancesPage(api: const FakeApiService(), auth: AuthService()),
@@ -759,6 +990,26 @@ void main() {
     expect(find.text('Paracetamol 1 g'), findsOneWidget);
   });
 
+  testWidgets('mes ordonnances : le nom du praticien est affiche sur chaque ligne, comme sur le site',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MesOrdonnancesPage(api: const FakeApiService(), auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Dr Amina Benali'), findsOneWidget);
+    expect(find.text('Code ABC123 · Émise'), findsOneWidget);
+  });
+
+  testWidgets('mes ordonnances : fiche praticien indisponible, la ligne reste lisible sans nom',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MesOrdonnancesPage(api: const FakeApiServiceSansFiche(), auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Code ABC123 · Émise'), findsOneWidget);
+    expect(find.textContaining('Médecin'), findsNothing);
+  });
+
   testWidgets("le detail d'une ordonnance affiche le praticien, le code et les medicaments",
       (tester) async {
     await tester.pumpWidget(MaterialApp(
@@ -781,6 +1032,32 @@ void main() {
     expect(find.text('Posologie : 1 comprime matin et soir'), findsOneWidget);
     expect(find.text('Durée : 5 jours'), findsOneWidget);
     expect(find.text('Amoxicilline 500 mg'), findsOneWidget);
+  });
+
+  testWidgets("le detail d'une ordonnance annulee montre le motif, sans « A presenter en pharmacie »",
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: DetailOrdonnancePage(
+        key: const ValueKey('page-annulee'),
+        ordonnanceId: FakeApiService.ordonnanceDemo,
+        api: const FakeApiServiceOrdonnanceAnnuleeMotif(),
+        auth: sessionConnectee(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Annulée par le médecin : Erreur de dose'), findsOneWidget);
+    expect(find.byKey(const ValueKey('a-presenter-pharmacie')), findsNothing);
+
+    await tester.pumpWidget(MaterialApp(
+      home: DetailOrdonnancePage(
+        key: const ValueKey('page-emise'),
+        ordonnanceId: FakeApiService.ordonnanceDemo,
+        api: const FakeApiService(),
+        auth: sessionConnectee(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('a-presenter-pharmacie')), findsOneWidget);
   });
 
   testWidgets("la verification publique distingue un code authentique d'un code inconnu",
@@ -810,7 +1087,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'ABC123');
     await tester.tap(find.text('Vérifier'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Annulée : cette ordonnance a été annulée'), findsOneWidget);
+    expect(find.textContaining('Annulée : cette ordonnance a été annulée par le médecin et ne doit pas être délivrée'), findsOneWidget);
     expect(find.textContaining('Ordonnance authentique'), findsNothing);
   });
 
@@ -932,13 +1209,13 @@ void main() {
     expect(find.text('Mes téléconsultations'), findsOneWidget);
     // Session planifiee sans consentement : carte de consentement, pas de lien.
     expect(find.text('Proposée le jeu. 3 déc. 08:00'), findsOneWidget);
-    expect(find.text('Planifiée'), findsOneWidget);
+    expect(find.text('Dr Amina Benali · Planifiée'), findsOneWidget);
     expect(find.text(texteConsentement), findsOneWidget);
     expect(find.text('Je donne mon consentement'), findsOneWidget);
     expect(find.text('Rejoindre la téléconsultation'), findsNothing);
     // Session terminee (consentement donne, lien remis) : texte d'etat seulement.
     expect(find.text('Terminée le ven. 20 nov. 09:40'), findsOneWidget);
-    expect(find.text('Terminée'), findsOneWidget);
+    expect(find.text('Dr Amina Benali · Terminée'), findsOneWidget);
     expect(find.text('Cette téléconsultation est terminée.'), findsOneWidget);
 
     await tester.tap(find.text('Je donne mon consentement'));
@@ -997,22 +1274,53 @@ void main() {
   });
 
   testWidgets(
-      "mes conversations affiche « Médecin » et l'identifiant abrege si la fiche du "
+      'mes conversations côté médecin affiche le nom du patient (pas le sien), '
+      'et le même titre dans le fil', (tester) async {
+    final auth = AuthService()..accessToken = jetonAvecSujet(FakeApiService.medecinDemo);
+    await tester.pumpWidget(MaterialApp(
+      home: MesConversationsPage(api: const FakeApiServiceMedecinMessagerie(), auth: auth),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Karim Haddad'), findsOneWidget);
+    expect(find.text('Dr Amina Benali'), findsNothing);
+
+    await tester.tap(find.text('Karim Haddad'));
+    await tester.pumpAndSettle();
+    expect(find.text('Karim Haddad'), findsOneWidget); // titre du fil
+    expect(find.text('Dr Amina Benali'), findsNothing);
+  });
+
+  testWidgets(
+      "mes conversations affiche « Patient » et l'identifiant abrégé si le patient est "
+      'inconnu du médecin', (tester) async {
+    final auth = AuthService()..accessToken = jetonAvecSujet(FakeApiService.medecinDemo);
+    await tester.pumpWidget(MaterialApp(
+      home: MesConversationsPage(api: const FakeApiServiceMedecinMessagerie(vide: true), auth: auth),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Patient a1a1a1a1'), findsOneWidget);
+  });
+
+  testWidgets(
+      "mes conversations affiche « Médecin » sans identifiant technique si la fiche du "
       'praticien est indisponible', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: MesConversationsPage(api: const FakeApiServiceSansFiche(), auth: sessionConnectee()),
     ));
     await tester.pumpAndSettle();
 
-    // Repli sur les 8 premiers caracteres de l'UUID, jamais l'identifiant entier.
-    expect(find.text('Médecin 00000000'), findsOneWidget);
+    // Repli « Médecin » seul : aucun fragment d'UUID montre au patient.
+    expect(find.text('Médecin'), findsOneWidget);
+    expect(find.textContaining('00000000'), findsNothing);
     expect(find.textContaining(FakeApiService.medecinDemo), findsNothing);
     expect(find.text('2 non lus'), findsOneWidget);
 
-    await tester.tap(find.text('Médecin 00000000'));
+    await tester.tap(find.text('Médecin'));
     await tester.pumpAndSettle();
-    // Sans nom, le fil garde son titre generique mais s'ouvre bien sur les messages.
-    expect(find.text('Conversation'), findsOneWidget);
+    // Le fil reprend le meme repli en titre et s'ouvre sur les messages.
+    expect(find.text('Médecin'), findsOneWidget);
     expect(find.text('Bonjour docteur, mieux merci.'), findsOneWidget);
   });
 
@@ -1064,6 +1372,80 @@ void main() {
     expect(envoyer().onPressed, isNull);
   });
 
+  Future<void> ouvrirFil(WidgetTester tester, ApiService api,
+      {bool fermee = false, String? sujet}) async {
+    await tester.pumpWidget(MaterialApp(
+      home: ConversationPage(
+        conversation: Conversation.fromJson({
+          'id': FakeApiService.conversationDemo,
+          'patientId': FakeApiService.sujetPatient,
+          'medecinId': FakeApiService.medecinDemo,
+          'fermee': fermee,
+        }),
+        api: api,
+        auth: AuthService()..accessToken = jetonAvecSujet(sujet ?? FakeApiService.sujetPatient),
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('conversation fermee : message pour le patient, plus de champ de saisie',
+      (tester) async {
+    await ouvrirFil(tester, const FakeApiService(), fermee: true);
+    expect(find.text('Le médecin a fermé cette conversation.'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Fermer la conversation'), findsNothing);
+  });
+
+  testWidgets('envoi refuse (409) : la conversation passe a fermee', (tester) async {
+    await ouvrirFil(tester, FakeApiServiceEnvoiRefuse(409));
+    await tester.enterText(find.byType(TextField), 'Bonjour');
+    await tester.pump();
+    await tester.tap(find.text('Envoyer'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('conversation-fermee')), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('envoi refuse (403) : invitation a prendre un nouveau rendez-vous', (tester) async {
+    await ouvrirFil(tester, FakeApiServiceEnvoiRefuse(403));
+    await tester.enterText(find.byType(TextField), 'Bonjour');
+    await tester.pump();
+    await tester.tap(find.text('Envoyer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('prenez un nouveau rendez-vous'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    // Le lien « Prendre rendez-vous » ouvre la fiche du médecin (comme le site).
+    await tester.tap(find.byKey(const Key('prendre-rendez-vous')));
+    await tester.pumpAndSettle();
+    expect(find.byType(FicheMedecinPage), findsOneWidget);
+  });
+
+  testWidgets('mes messages lus par le destinataire portent « · lu », pas ceux du médecin',
+      (tester) async {
+    await ouvrirFil(tester, FakeApiServiceLu());
+    expect(find.text('mar. 1 déc. 09:05 · lu'), findsOneWidget);
+    expect(find.text('mar. 1 déc. 09:00'), findsOneWidget);
+  });
+
+  testWidgets('le medecin ferme la conversation apres confirmation', (tester) async {
+    final api = FakeApiServiceEnvoiRefuse(409);
+    await ouvrirFil(tester, api, sujet: FakeApiService.medecinDemo);
+    await tester.tap(find.text('Fermer la conversation'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Le patient ne pourra plus vous écrire'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Fermer la conversation'));
+    await tester.pumpAndSettle();
+    expect(api.fermetures, 1);
+    expect(find.text('Cette conversation est fermée.'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  test('Conversation.fromJson lit « fermee »', () {
+    expect(Conversation.fromJson({'fermee': true}).fermee, isTrue);
+    expect(Conversation.fromJson({}).fermee, isFalse);
+  });
+
   testWidgets('la fiche medecin ouvre une conversation avec le praticien', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: FicheMedecinPage(
@@ -1073,12 +1455,26 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Ouvrir une conversation'), findsOneWidget);
+    expect(find.text('Écrire au médecin'), findsOneWidget);
 
-    await tester.tap(find.text('Ouvrir une conversation'));
+    await tester.tap(find.text('Écrire au médecin'));
     await tester.pumpAndSettle();
     expect(find.text('Bonjour docteur, mieux merci.'), findsOneWidget);
     expect(find.text('Envoyer'), findsOneWidget);
+  });
+
+  testWidgets('la fiche medecin cache la messagerie a un compte medecin, comme le site',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: FicheMedecinPage(
+        medecinId: FakeApiService.medecinDemo,
+        api: const FakeApiServiceCompteMedecin(),
+        auth: sessionConnectee(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Écrire au médecin'), findsNothing);
+    expect(find.text('La messagerie est réservée aux patients.'), findsOneWidget);
   });
 
   testWidgets('la fiche medecin explique le refus (403) sans rendez-vous avec le praticien',
@@ -1092,7 +1488,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ouvrir une conversation'));
+    await tester.tap(find.text('Écrire au médecin'));
     await tester.pumpAndSettle();
     expect(find.text(messageConversationRefusee), findsOneWidget);
     expect(find.text('Envoyer'), findsNothing);
@@ -1125,6 +1521,43 @@ void main() {
     expect(find.text('Réserver'), findsOneWidget);
   });
 
+  testWidgets('la fiche medecin affiche les informations pratiques', (tester) async {
+    surfaceHaute(tester);
+    await tester.pumpWidget(const MaterialApp(
+      home: FicheMedecinPage(
+          medecinId: FakeApiService.medecinDemo, api: FakeApiServiceFicheComplete()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Informations pratiques'), findsOneWidget);
+    expect(find.text('12 rue Didouche Mourad, Alger'), findsOneWidget);
+    expect(find.text('023 45 67 89'), findsOneWidget);
+    expect(find.text('Dim-Jeu 9h-17h'), findsOneWidget);
+    expect(find.text('Cardiologue depuis 15 ans.'), findsOneWidget);
+    expect(find.text('Français · Arabe'), findsOneWidget);
+    expect(find.text('Vous réglez la consultation directement sur place.'), findsOneWidget);
+    expect(find.text('Votre rendez-vous est enregistré dès la réservation.'), findsOneWidget);
+  });
+
+  testWidgets('la fiche medecin sans informations pratiques masque les lignes vides',
+      (tester) async {
+    surfaceHaute(tester);
+    await tester.pumpWidget(const MaterialApp(
+      home: FicheMedecinPage(
+          medecinId: FakeApiService.medecinDemo, api: FakeApiServiceFicheVide()),
+    ));
+    await tester.pumpAndSettle();
+
+    // Seules les lignes communes (paiement, confirmation, annulation) restent, comme sur le site.
+    expect(find.text('Informations pratiques'), findsOneWidget);
+    expect(find.text('Paiement au cabinet'), findsOneWidget);
+    expect(find.text('Confirmation immédiate'), findsOneWidget);
+    expect(find.text('Un empêchement ?'), findsOneWidget);
+    expect(find.text('Adresse'), findsNothing);
+    expect(find.text('Téléphone'), findsNothing);
+    expect(find.textContaining('null'), findsNothing);
+  });
+
   testWidgets('la fiche medecin sans avis publie le signale', (tester) async {
     surfaceHaute(tester);
     await tester.pumpWidget(const MaterialApp(
@@ -1135,6 +1568,47 @@ void main() {
     expect(find.text('Aucun avis'), findsOneWidget);
     expect(find.text('Aucun avis pour le moment.'), findsOneWidget);
     expect(find.textContaining('/ 5'), findsNothing);
+  });
+
+  testWidgets('mes rendez-vous : Déplacer choisit un créneau, confirme, puis déplace',
+      (tester) async {
+    final api = FakeApiServiceDeplacer();
+    await tester.pumpWidget(MaterialApp(
+      home: MesRendezVousPage(api: api, auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Déplacer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choisissez un nouveau créneau'), findsOneWidget);
+    await tester.tap(find.byType(SimpleDialogOption));
+    await tester.pumpAndSettle();
+    expect(find.text('Déplacer ce rendez-vous ?'), findsOneWidget);
+    await tester.tap(find.text('Oui, déplacer'));
+    await tester.pumpAndSettle();
+
+    expect(api.deplacements, ['${FakeApiService.rdvConfirme}>${FakeApiService.creneauLibre}']);
+    expect(find.textContaining('Rendez-vous déplacé au '), findsOneWidget);
+    expect(find.textContaining('null'), findsNothing);
+  });
+
+  testWidgets('mes rendez-vous : Déplacer sur un créneau pris explique que rien n\'a changé',
+      (tester) async {
+    final api = FakeApiServiceDeplacer(conflit: true);
+    await tester.pumpWidget(MaterialApp(
+      home: MesRendezVousPage(api: api, auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Déplacer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SimpleDialogOption));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oui, déplacer'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Ce créneau vient d\'être pris'), findsOneWidget);
+    expect(api.deplacements, isEmpty);
   });
 
   testWidgets(
@@ -1153,7 +1627,7 @@ void main() {
 
     await tester.tap(find.text('Donner mon avis'));
     await tester.pumpAndSettle();
-    expect(find.text('Mon avis'), findsOneWidget);
+    expect(find.text('Donner mon avis'), findsOneWidget);
     expect(find.text('Dr Amina Benali'), findsOneWidget);
     expect(find.text('mar. 1 sept. 09:00'), findsOneWidget);
     // Note obligatoire : le bouton reste inactif tant qu'aucune note n'est choisie.
@@ -1205,7 +1679,9 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Médecin 00000000'), findsOneWidget);
+    // Détail d'ordonnance : « Votre médecin », jamais l'identifiant (comme le site).
+    expect(find.text('Votre médecin'), findsOneWidget);
+    expect(find.textContaining('00000000'), findsNothing);
     expect(find.text('ABC123'), findsOneWidget);
   });
 
@@ -1225,7 +1701,7 @@ void main() {
     await tester.tap(find.text('Envoyer mon avis'));
     await tester.pumpAndSettle();
     expect(find.text(messageAvisDejaDonne), findsOneWidget);
-    expect(find.text('Mon avis'), findsOneWidget);
+    expect(find.text('Donner mon avis'), findsOneWidget);
   });
 
   testWidgets('mes avis liste praticien, note, statut, commentaire et date', (tester) async {
@@ -1239,6 +1715,11 @@ void main() {
     expect(find.text('4 / 5 · Publié'), findsOneWidget);
     expect(find.text('Explications claires, merci.'), findsOneWidget);
     expect(find.text('Déposé le mar. 11 août 18:00'), findsOneWidget);
+
+    // Le nom du praticien ouvre sa fiche, comme le lien du site.
+    await tester.tap(find.text('Dr Amina Benali'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FicheMedecinPage), findsOneWidget);
   });
 
   testWidgets("l'accueil propose l'entree Dawini (pharmacies)", (tester) async {
@@ -1256,7 +1737,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Se connecter'), findsOneWidget);
-    expect(find.text('Publier la demande'), findsNothing);
+    expect(find.text('Publier ma demande'), findsNothing);
   });
 
   testWidgets(
@@ -1279,7 +1760,7 @@ void main() {
 
     // Formulaire vide : refus sans medicament, puis sans wilaya.
     final medicament = find.widgetWithText(TextField, 'Médicament recherché *');
-    await tester.tap(find.text('Publier la demande'));
+    await tester.tap(find.text('Publier ma demande'));
     await tester.pumpAndSettle();
     expect(find.text(messageMedicamentRequis), findsOneWidget);
     expect(api.publies, isEmpty);
@@ -1289,13 +1770,13 @@ void main() {
     await tester.enterText(medicament, 'Insuline');
     expect(find.text('16 - Alger'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Commune'), 'Bab Ezzouar');
-    await tester.tap(find.text('Publier la demande'));
+    await tester.tap(find.text('Publier ma demande'));
     await tester.pumpAndSettle();
     expect(api.publies.single['medicament'], 'Insuline');
     expect(api.publies.single['wilayaCode'], '16');
     expect(api.publies.single['commune'], 'Bab Ezzouar');
     expect(api.publies.single['precision'], isNull);
-    expect(find.text('Demande publiée.'), findsOneWidget);
+    expect(find.text('Demande publiée : les pharmacies de votre wilaya peuvent y répondre.'), findsOneWidget);
     // La nouvelle demande apparait dans la liste, le formulaire est vide.
     expect(find.text('Insuline'), findsOneWidget);
     expect(find.text('16 - Alger · Bab Ezzouar · Ouverte'), findsOneWidget);
@@ -1345,7 +1826,7 @@ void main() {
     await tester.tap(find.text('Oui, clôturer'));
     await tester.pumpAndSettle();
     expect(api.clotures, [FakeApiService.besoinOuvert]);
-    expect(find.text('Demande clôturée.'), findsOneWidget);
+    expect(find.text('Demande clôturée : les pharmacies ne la voient plus.'), findsOneWidget);
     expect(find.text('Clôturer la demande'), findsNothing);
     expect(find.text('16 - Alger · Alger-Centre · Clôturée'), findsOneWidget);
   });
@@ -1374,18 +1855,18 @@ void main() {
     expect(find.text('16 - Alger · Clôturée'), findsOneWidget);
   });
 
-  testWidgets("l'accueil propose l'entree Liste d'attente", (tester) async {
+  testWidgets("l'accueil propose l'entree Mes listes d'attente", (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: RecherchePage(api: const FakeApiService(), auth: AuthService()),
     ));
     await tester.pumpAndSettle();
-    expect(find.text("Liste d'attente"), findsOneWidget);
+    expect(find.text("Mes listes d'attente"), findsOneWidget);
   });
 
   testWidgets("la fiche medecin inscrit le patient sur la liste d'attente du praticien",
       (tester) async {
     surfaceHaute(tester);
-    final api = FakeApiServiceListeAttente();
+    final api = FakeApiServiceListeAttente(dejaInscrit: false);
     await tester.pumpWidget(MaterialApp(
       home: FicheMedecinPage(
         medecinId: FakeApiService.medecinDemo,
@@ -1395,8 +1876,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text("Liste d'attente"), findsOneWidget);
+    // Des creneaux sont proposes : meme question que sur le site.
+    expect(find.text(titreListeAttente(aucunCreneau: false)), findsOneWidget);
+    expect(find.text('Aucun créneau ne vous convient ?'), findsOneWidget);
     expect(find.text(texteListeAttente), findsOneWidget);
+    expect(find.text(texteVoirMesListesAttente), findsNothing);
     expect(find.text("M'inscrire sur la liste d'attente"), findsOneWidget);
     expect(find.text(texteInscrit), findsNothing);
 
@@ -1406,6 +1890,8 @@ void main() {
     expect(find.text('Inscription enregistrée. $texteListeAttente'), findsOneWidget);
     expect(find.text("M'inscrire sur la liste d'attente"), findsNothing);
     expect(find.text(texteInscrit), findsOneWidget);
+    // Plus d'impasse : lien vers « Mes listes d'attente », comme sur le site.
+    expect(find.text(texteVoirMesListesAttente), findsOneWidget);
     // Les creneaux restent proposes.
     expect(find.text('Réserver'), findsOneWidget);
   });
@@ -1429,6 +1915,22 @@ void main() {
     expect(find.text(texteInscrit), findsOneWidget);
   });
 
+  testWidgets("la fiche medecin affiche d'emblee l'etat inscrit si le patient l'est deja",
+      (tester) async {
+    surfaceHaute(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: FicheMedecinPage(
+        medecinId: FakeApiService.medecinDemo,
+        api: FakeApiServiceListeAttente(),
+        auth: sessionConnectee(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text(texteInscrit), findsOneWidget);
+    expect(find.text("M'inscrire sur la liste d'attente"), findsNothing);
+  });
+
   testWidgets(
       'la fiche medecin affiche le message du 409 (rendez-vous existant) et garde le creneau libre',
       (tester) async {
@@ -1444,9 +1946,69 @@ void main() {
 
     await tester.tap(find.text('Réserver'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmer'));
+    await tester.pumpAndSettle();
     expect(find.text(FakeApiServiceRdvExistant.message), findsOneWidget);
     expect(find.text("Ce créneau vient d'être pris"), findsNothing);
     expect(find.text('Réserver'), findsOneWidget);
+  });
+
+  testWidgets('reserver : fenetre de confirmation, rien n\'est envoye avant « Confirmer »',
+      (tester) async {
+    surfaceHaute(tester);
+    final api = FakeApiServiceReservations();
+    await tester.pumpWidget(MaterialApp(
+      home: FicheMedecinPage(
+          medecinId: FakeApiService.medecinDemo, api: api, auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Réserver'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmer le rendez-vous'), findsOneWidget);
+    expect(api.reserves, isEmpty);
+
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmer le rendez-vous'), findsNothing);
+    expect(api.reserves, isEmpty);
+
+    await tester.tap(find.text('Réserver'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmer'));
+    await tester.pumpAndSettle();
+    expect(api.reserves.length, 1);
+  });
+
+  testWidgets('reservation confirmee : « Voir mes rendez-vous » ouvre la liste, comme le site',
+      (tester) async {
+    surfaceHaute(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: FicheMedecinPage(
+          medecinId: FakeApiService.medecinDemo,
+          api: FakeApiServiceReservations(),
+          auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Réserver'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rendez-vous confirmé'), findsOneWidget);
+    expect(find.text('Voir mes rendez-vous'), findsOneWidget);
+
+    await tester.tap(find.text('Voir mes rendez-vous'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MesRendezVousPage), findsOneWidget);
+  });
+
+  test('messageRendezVousConfirme ajoute la date quand l\'API la renvoie, jamais « null »', () {
+    expect(messageRendezVousConfirme(null), 'Rendez-vous confirmé');
+    expect(messageRendezVousConfirme(''), 'Rendez-vous confirmé');
+    final avecDate = messageRendezVousConfirme('2026-12-01T09:30:00');
+    expect(avecDate, startsWith('Rendez-vous confirmé : '));
+    expect(avecDate, isNot(contains('null')));
   });
 
   testWidgets("mes listes d'attente sans jeton propose de se connecter", (tester) async {
@@ -1473,11 +2035,18 @@ void main() {
     expect(find.text('Inscription le ven. 20 nov. 09:00'), findsOneWidget);
     expect(find.text('Me retirer'), findsOneWidget);
 
+    // Le nom du praticien ouvre sa fiche, comme le lien du site.
+    await tester.tap(find.text('Dr Amina Benali'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FicheMedecinPage), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     // Refus dans la boite de confirmation : rien n'est envoye.
     await tester.tap(find.text('Me retirer'));
     await tester.pumpAndSettle();
     expect(find.text("Vous retirer de cette liste d'attente ?"), findsOneWidget);
-    await tester.tap(find.text('Non'));
+    await tester.tap(find.text('Non, rester inscrit'));
     await tester.pumpAndSettle();
     expect(api.retraits, isEmpty);
     expect(find.text('Dr Amina Benali'), findsOneWidget);
@@ -1490,7 +2059,49 @@ void main() {
     expect(find.text(messageRetrait), findsOneWidget);
     expect(find.text('Dr Amina Benali'), findsNothing);
     expect(find.text('Me retirer'), findsNothing);
-    expect(find.textContaining("Aucune inscription sur une liste d'attente."), findsOneWidget);
+    expect(find.textContaining("Vous n'êtes inscrit sur aucune liste d'attente."), findsOneWidget);
+  });
+
+  testWidgets(
+      "mes listes d'attente : rappel « Vous serez notifié... » au-dessus des inscriptions, comme le site",
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MesListesAttentePage(
+          api: FakeApiServiceListeAttente(), auth: sessionConnectee(), onTrouverPraticien: () {}),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text("Vous serez notifié dès qu'un créneau se libère chez l'un de ces praticiens."),
+        findsOneWidget);
+    // Une inscription existe : pas de « Trouver un praticien » (réservé à la liste vide).
+    expect(find.text('Trouver un praticien'), findsNothing);
+  });
+
+  testWidgets(
+      "mes listes d'attente vides : « Trouver un praticien » ramene a la recherche, comme le site",
+      (tester) async {
+    var clics = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: MesListesAttentePage(
+          api: FakeApiServiceListeAttente(dejaInscrit: false),
+          auth: sessionConnectee(),
+          onTrouverPraticien: () => clics++),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Vous n'êtes inscrit sur aucune liste d'attente."), findsOneWidget);
+    expect(find.text("Vous serez notifié dès qu'un créneau se libère chez l'un de ces praticiens."),
+        findsNothing);
+    await tester.tap(find.text('Trouver un praticien'));
+    expect(clics, 1);
+  });
+
+  testWidgets("mes listes d'attente vides sans accueil vers lequel revenir : pas de bouton",
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MesListesAttentePage(
+          api: FakeApiServiceListeAttente(dejaInscrit: false), auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Trouver un praticien'), findsNothing);
   });
 
   testWidgets(
@@ -1589,12 +2200,21 @@ void main() {
     expect(find.text('Non renseignée'), findsOneWidget);
     expect(find.text('Français'), findsNWidgets(2));
     expect(find.text('Réessayer'), findsNothing);
-    expect(find.textContaining('Renseignez votre profil'), findsOneWidget);
+    expect(find.textContaining('Seul le nom complet est obligatoire'), findsOneWidget);
+    expect(find.textContaining('Mis à jour le'), findsNothing);
 
     // Nom obligatoire.
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
     expect(find.text(messageNomRequis), findsOneWidget);
+    expect(api.enregistres, isEmpty);
+    await laisserPasserLeMessage(tester);
+
+    // Nom d'une seule lettre : même refus que le site (2 à 120 caractères), sans appel API.
+    await tester.enterText(nom, 'A');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Le nom complet doit compter de 2 à 120 caractères.'), findsOneWidget);
     expect(api.enregistres, isEmpty);
     await laisserPasserLeMessage(tester);
 
@@ -1638,7 +2258,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.widgetWithText(TextField, 'Nom complet *'), 'A');
+    await tester.enterText(find.widgetWithText(TextField, 'Nom complet *'), 'Amina Ait Ahmed');
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
     expect(find.text('Le nom complet doit compter de 2 a 120 caracteres.'), findsOneWidget);

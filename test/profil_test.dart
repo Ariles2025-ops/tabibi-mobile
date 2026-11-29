@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tabibi_mobile/i18n/langue.dart';
 import 'package:tabibi_mobile/models/profil.dart';
+import 'package:tabibi_mobile/services/api_service.dart';
 import 'package:tabibi_mobile/utils/profil.dart';
 
 void main() {
@@ -128,5 +130,39 @@ void main() {
       'Mis à jour le ven. 20 nov. 09:00',
     );
     expect(libelleMiseAJour(const Profil(nomComplet: 'Karim')), 'Profil non enregistré');
+  });
+
+  test('libelleDateNaissance en arabe : féminin, comme sur le site', () {
+    Langue.courante.value = Langue.arabe;
+    addTearDown(() => Langue.courante.value = Langue.francais);
+    expect(libelleDateNaissance(null), 'غير محدّدة');
+  });
+
+  test("messageEchecSuppressionCompte : libellé de l'API pour un refus, contact sinon", () {
+    expect(messageEchecSuppressionCompte(const ApiException(409, 'Compte verrouillé.')),
+        'Compte verrouillé.');
+    for (final e in [
+      const ApiException(500, 'Le serveur rencontre un problème. Réessayez plus tard.'),
+      const ApiException(429, 'Trop de demandes'),
+      Exception('réseau'),
+    ]) {
+      expect(messageEchecSuppressionCompte(e), contains('contact@ndawik.com'));
+    }
+    Langue.courante.value = Langue.arabe;
+    addTearDown(() => Langue.courante.value = Langue.francais);
+    expect(messageEchecSuppressionCompte(Exception('x')), contains('contact@ndawik.com'));
+  });
+
+  test('texteConfirmationSuppressionCompte : mêmes promesses que le site, FR et AR', () {
+    addTearDown(() => Langue.courante.value = Langue.francais);
+    final fr = texteConfirmationSuppressionCompte();
+    expect(fr, contains('rendez-vous à venir sont annulés'));
+    expect(fr, contains("dans l'agenda du médecin"));
+    expect(fr, contains('fiche publique est retirée'));
+    expect(fr, isNot(contains('rendez-vous, messages')));
+    Langue.courante.value = Langue.arabe;
+    final ar = texteConfirmationSuppressionCompte();
+    expect(ar, contains('تُلغى مواعيدك القادمة'));
+    expect(ar, contains('صفحتك العامة'));
   });
 }

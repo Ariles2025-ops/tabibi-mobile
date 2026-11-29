@@ -5,10 +5,12 @@ import '../models/inscription_attente.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../utils/espace_pro.dart';
 import '../utils/identifiants.dart';
 import '../utils/liste_attente.dart';
 import '../widgets/vue_connexion.dart';
 import '../widgets/vue_erreur.dart';
+import 'fiche_medecin_page.dart';
 
 /// Message affiche apres le retrait d'une liste d'attente.
 String get messageRetrait =>
@@ -18,9 +20,13 @@ String get messageRetrait =>
 /// via `GET /api/medecins/{id}`, ou « Médecin » et l'identifiant abrege) et la date
 /// d'inscription ; bouton « Me retirer » avec confirmation.
 class MesListesAttentePage extends StatefulWidget {
-  const MesListesAttentePage({super.key, this.api = const ApiService(), this.auth});
+  const MesListesAttentePage(
+      {super.key, this.api = const ApiService(), this.auth, this.onTrouverPraticien});
 
   final ApiService api;
+
+  /// « Trouver un praticien » (comme sur le site) : ramene a la recherche. Sans lui, pas de bouton.
+  final VoidCallback? onTrouverPraticien;
 
   /// Session a utiliser ; par defaut la session partagee [session].
   final AuthService? auth;
@@ -74,7 +80,7 @@ class _MesListesAttentePageState extends State<MesListesAttentePage> {
       if (!mounted) return;
       // Jeton expire : retour au bouton « Se connecter ».
       if (e.nonAutorise) _auth.seDeconnecter();
-      setState(() => _erreur = e.message);
+      setState(() => _erreur = messageChargement(e, PublicPage.patients));
     } on Exception catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
@@ -100,6 +106,13 @@ class _MesListesAttentePageState extends State<MesListesAttentePage> {
   String _nomMedecin(InscriptionAttente i) =>
       _nomsMedecins[i.medecinId] ?? libelleMedecin(i.medecinId);
 
+  /// Ouvre la fiche du praticien, comme le lien du nom sur le site.
+  void _ouvrirFiche(String medecinId) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => FicheMedecinPage(medecinId: medecinId, api: widget.api, auth: _auth),
+    ));
+  }
+
   /// Retire l'inscription apres confirmation (POST /api/liste-attente/{id}/retirer) ; une
   /// inscription deja disparue cote serveur (404) est aussi retiree de la liste.
   Future<void> _retirer(InscriptionAttente i) async {
@@ -113,7 +126,7 @@ class _MesListesAttentePageState extends State<MesListesAttentePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t('Non', 'لا')),
+            child: Text(t('Non, rester inscrit', 'لا، البقاء مسجّلًا')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -189,22 +202,38 @@ class _MesListesAttentePageState extends State<MesListesAttentePage> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            t(
-              "Aucune inscription sur une liste d'attente. Inscrivez-vous depuis la fiche d'un "
-                  "médecin dont aucun créneau n'est disponible : vous serez notifié dès qu'un "
-                  'créneau se libère.',
-              'لست مسجّلًا في أي قائمة انتظار. سجّل من صفحة طبيب ليس لديه مواعيد متاحة، '
-                  'وسيتم إشعارك فور توفر موعد.',
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+              t(
+                "Vous n'êtes inscrit sur aucune liste d'attente. Inscrivez-vous depuis la fiche d'un "
+                    "médecin : vous serez notifié dès qu'un créneau se libère.",
+                'لست مسجّلًا في أي قائمة انتظار. سجّل من صفحة الطبيب، '
+                    'وسيتم إشعارك فور توفر موعد.',
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
-          ),
+            if (widget.onTrouverPraticien != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: widget.onTrouverPraticien,
+                child: Text(t('Trouver un praticien', 'ابحث عن ممارس')),
+              ),
+            ],
+          ]),
         ),
       );
     }
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: [for (final i in _inscriptions) _carte(context, i)],
+      children: [
+        // Comme le site : rappel du but de la liste d'attente au-dessus des inscriptions.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(t("Vous serez notifié dès qu'un créneau se libère chez l'un de ces praticiens.",
+              'سيتم إشعارك فور توفر موعد لدى أحد هؤلاء الأطباء.')),
+        ),
+        for (final i in _inscriptions) _carte(context, i),
+      ],
     );
   }
 
@@ -217,6 +246,7 @@ class _MesListesAttentePageState extends State<MesListesAttentePage> {
         leading: const Icon(Icons.hourglass_top_outlined),
         title: Text(_nomMedecin(i)),
         subtitle: Text(dateInscription(i)),
+        onTap: () => _ouvrirFiche(i.medecinId),
         trailing: enCours
             ? const SizedBox(
                 width: 18,

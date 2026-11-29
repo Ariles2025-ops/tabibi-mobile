@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../i18n/langue.dart';
 import '../../services/api_service.dart';
+import '../../utils/espace_pro.dart';
 import '../../services/auth_service.dart';
 import '../../services/session.dart';
 import '../../utils/dates.dart';
@@ -29,6 +30,9 @@ class _OrdonnancesRedigeesPageState extends State<OrdonnancesRedigeesPage> with 
   late final AuthService auth = widget.auth ?? session;
   List<Map<String, dynamic>> _ordonnances = [];
   final Map<String, String> _patients = {};
+
+  @override
+  String libelleChargement(ApiException e) => messageChargement(e, PublicPage.medecins);
 
   @override
   void initState() {
@@ -60,7 +64,7 @@ class _OrdonnancesRedigeesPageState extends State<OrdonnancesRedigeesPage> with 
 
   String _patient(Map<String, dynamic> o) {
     final id = identifiant(o['patientId']);
-    return _patients[id] ?? t('Patient ${abreger(id)}', 'مريض ${abreger(id)}');
+    return _patients[id] ?? libellePatientParDefaut(id);
   }
 
   /// Comme le site : « Motif : ... » d'une ordonnance annulee, « le ... » d'une delivree.
@@ -91,7 +95,7 @@ class _OrdonnancesRedigeesPageState extends State<OrdonnancesRedigeesPage> with 
             const SizedBox(height: 12),
             TextField(
               controller: champ,
-              maxLength: 500,
+              maxLength: longueurMaxMotifAnnulation,
               maxLines: 2,
               decoration: InputDecoration(labelText: t('Motif (facultatif)', 'السبب (اختياري)')),
             ),
@@ -130,13 +134,13 @@ class _OrdonnancesRedigeesPageState extends State<OrdonnancesRedigeesPage> with 
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-          title: Text(t('Mes ordonnances rédigées', 'وصفاتي الطبية')),
+          title: Text(t('Mes ordonnances rédigées', 'وصفاتي التي حررتها')),
           actions: actionsActualiser()),
       floatingActionButton: auth.estConnecte
           ? FloatingActionButton.extended(
               onPressed: _nouvelle,
               icon: const Icon(Icons.add),
-              label: Text(t('Nouvelle ordonnance', 'وصفة جديدة')))
+              label: Text(t('Rédiger une ordonnance', 'تحرير وصفة')))
           : null,
       body: corps(t('Connectez-vous pour voir vos ordonnances.', 'سجّل الدخول لعرض وصفاتك.'), () {
         if (_ordonnances.isEmpty) {
