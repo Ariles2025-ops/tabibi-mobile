@@ -59,3 +59,22 @@ String dateAvis(Avis avis) {
 /// Vrai si le statut brut d'un rendez-vous est HONORE : seul un rendez-vous honore
 /// peut recevoir un avis.
 bool estHonore(Object? statut) => (statut?.toString() ?? '').trim().toUpperCase() == 'HONORE';
+
+/// Refus du dépôt d'un avis, mêmes phrases que le site : 403 (rendez-vous d'un autre patient)
+/// et 404 (rendez-vous inconnu) ; null pour les autres statuts.
+String? messageRefusDepotAvis(int statut) => switch (statut) {
+      403 => t('Seul le patient du rendez-vous peut donner son avis.',
+          'يمكن لمريض هذا الموعد فقط إبداء رأيه.'),
+      404 => t('Rendez-vous introuvable.', 'الموعد غير موجود.'),
+      _ => null,
+    };
+
+/// Refus du signalement d'un avis par le médecin, mêmes phrases que le site : 403 (avis d'un autre
+/// médecin), 409 (déjà signalé) et 404 (l'avis n'existe plus : la liste est alors rechargée) ;
+/// null pour les autres statuts.
+String? messageRefusSignalementAvis(int statut) => switch (statut) {
+      403 => t('Cet avis ne vous concerne pas.', 'هذا الرأي لا يخصّك.'),
+      409 => t('Cet avis a déjà été signalé.', 'تم الإبلاغ عن هذا الرأي من قبل.'),
+      404 => t("Cet avis n'existe plus.", 'هذا الرأي لم يعد موجودًا.'),
+      _ => null,
+    };

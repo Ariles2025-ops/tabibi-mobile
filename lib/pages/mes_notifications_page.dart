@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../i18n/langue.dart';
+import '../models/besoin_medicament.dart';
 import '../models/conversation.dart';
 import '../models/notification.dart';
 import '../services/api_service.dart';
@@ -16,6 +17,7 @@ import 'detail_ordonnance_page.dart';
 import 'espace/agenda_page.dart';
 import 'espace/avis_medecin_page.dart';
 import 'espace/cabinet_pages.dart';
+import 'espace/candidature_page.dart';
 import 'espace/secretaires_page.dart';
 import 'fiche_medecin_page.dart';
 import 'mes_avis_page.dart';
@@ -23,6 +25,7 @@ import 'mes_conversations_page.dart';
 import 'mes_listes_attente_page.dart';
 import 'mes_ordonnances_page.dart';
 import 'mes_rendez_vous_page.dart';
+import 'reponses_besoin_page.dart';
 import 'mes_teleconsultations_page.dart';
 
 /// Notifications de l'utilisateur connecte : sujet (en gras tant qu'elle n'est pas lue),
@@ -145,6 +148,11 @@ class _MesNotificationsPageState extends State<MesNotificationsPage> {
         return FicheMedecinPage(medecinId: id, api: widget.api, auth: _auth);
       case TypeCible.dawini:
         return DawiniPage(api: widget.api, auth: _auth);
+      case TypeCible.besoin:
+        final besoin = await _besoin(id);
+        return besoin == null
+            ? DawiniPage(api: widget.api, auth: _auth)
+            : ReponsesBesoinPage(besoin: besoin, api: widget.api, auth: _auth);
       case TypeCible.avis:
         return MesAvisPage(api: widget.api, auth: _auth);
       case TypeCible.listeAttente:
@@ -155,6 +163,8 @@ class _MesNotificationsPageState extends State<MesNotificationsPage> {
         return AvisMedecinPage(api: widget.api, auth: _auth);
       case TypeCible.secretaires:
         return SecretairesPage(api: widget.api, auth: _auth);
+      case TypeCible.candidature:
+        return CandidaturePage(api: widget.api, auth: _auth);
       case TypeCible.cabinets:
         return CabinetsPage(api: widget.api, auth: _auth);
       case TypeCible.invitations:
@@ -175,6 +185,22 @@ class _MesNotificationsPageState extends State<MesNotificationsPage> {
                 auth: _auth,
               );
     }
+  }
+
+  /// Retrouve une demande de medicament du patient par identifiant ; null si introuvable
+  /// ou en cas d'echec (repli sur la liste des demandes).
+  Future<BesoinMedicament?> _besoin(String id) async {
+    final token = _auth.accessToken;
+    if (token == null) return null;
+    try {
+      for (final b in await widget.api.mesBesoins(token)) {
+        final besoin = BesoinMedicament.fromJson(b);
+        if (besoin.id == id) return besoin;
+      }
+    } on Exception {
+      // Repli sur la liste des demandes.
+    }
+    return null;
   }
 
   /// Retrouve une conversation par identifiant ; null si introuvable ou en cas d'echec.
@@ -289,9 +315,21 @@ class _MesNotificationsPageState extends State<MesNotificationsPage> {
         ],
       ),
       isThreeLine: true,
-      trailing: _actionLecture(n),
+      trailing: _suffixe(n),
       onTap: () => _ouvrir(n),
     );
+  }
+
+  /// « Voir → » quand la notification ouvre un ecran (comme sur le site), puis le bouton de lecture.
+  Widget? _suffixe(NotificationUtilisateur n) {
+    final action = _actionLecture(n);
+    if (!ouvreUnEcran(n.lien, visioActive: visioActive)) return action;
+    final voir = Text(
+      t('Voir →', 'عرض ←'),
+      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+    );
+    if (action == null) return voir;
+    return Row(mainAxisSize: MainAxisSize.min, children: [voir, action]);
   }
 
   /// Bouton « Marquer comme lue » d'une notification non lue (indicateur pendant l'envoi).
