@@ -60,12 +60,12 @@ String? avertissementVerification(Map<String, dynamic> resultat) {
       final Object? iso = resultat['delivreeLe'];
       final date = iso is String && DateTime.tryParse(iso) != null ? formaterDateIso(iso) : null;
       return t(
-          'Déjà délivrée${date == null ? '' : ' le $date'} : ne pas délivrer une nouvelle fois.',
+          'Déjà délivrée${date == null ? '' : ' le $date'} : cette ordonnance ne peut pas être délivrée une nouvelle fois.',
           'سبق صرفها${date == null ? '' : ' في $date'} : لا تصرفها مرة أخرى.');
     case 'ANNULEE':
-      return t('Annulée par le médecin : ne pas délivrer.', 'ألغاها الطبيب: لا تصرفها.');
+      return t('Annulée : cette ordonnance a été annulée par le médecin et ne doit pas être délivrée.', 'ألغاها الطبيب: لا تصرفها.');
     case 'EXPIREE':
-      return t('Expirée : ordonnance plus valable, ne pas délivrer.',
+      return t("Expirée : cette ordonnance n'est plus valable et ne doit pas être délivrée.",
           'منتهية الصلاحية: الوصفة لم تعد صالحة، لا تصرفها.');
   }
   return null;
