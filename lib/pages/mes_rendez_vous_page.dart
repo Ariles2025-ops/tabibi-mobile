@@ -6,6 +6,7 @@ import '../models/avis.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../utils/espace_pro.dart';
 import '../utils/avis.dart';
 import '../utils/dates.dart';
 import '../utils/identifiants.dart';
@@ -14,13 +15,17 @@ import '../utils/rendez_vous.dart';
 import '../widgets/vue_connexion.dart';
 import '../widgets/vue_erreur.dart';
 import 'deposer_avis_page.dart';
+import 'fiche_medecin_page.dart';
 
 /// Rendez-vous du patient connecte, avec annulation ; « Donner mon avis » sur les
 /// rendez-vous honores (ou « Avis donné » si l'avis existe deja).
 class MesRendezVousPage extends StatefulWidget {
-  const MesRendezVousPage({super.key, this.api = const ApiService(), this.auth});
+  const MesRendezVousPage({super.key, this.api = const ApiService(), this.auth, this.onTrouverPraticien});
 
   final ApiService api;
+
+  /// « Trouver un praticien » (comme sur le site) : ramene a la recherche. Sans lui, pas de bouton.
+  final VoidCallback? onTrouverPraticien;
 
   /// Session a utiliser ; par defaut la session partagee [session].
   final AuthService? auth;
@@ -77,7 +82,7 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
       if (!mounted) return;
       // Jeton expire : retour au bouton « Se connecter ».
       if (e.nonAutorise) _auth.seDeconnecter();
-      setState(() => _erreur = e.message);
+      setState(() => _erreur = messageChargement(e, PublicPage.patients));
     } on Exception catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
@@ -145,7 +150,7 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t('Non', 'لا')),
+            child: Text(t('Non, garder', 'لا، أبقِه')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -159,7 +164,7 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
     if (token == null) return;
     try {
       await widget.api.annuler(identifiant(rdv['id']), token);
-      _message(t('Rendez-vous annulé', 'تم إلغاء الموعد'));
+      _message(t('Rendez-vous annulé.', 'تم إلغاء الموعد.'));
     } on ApiException catch (e) {
       if (e.nonAutorise) _auth.seDeconnecter();
       _message(e.message);
@@ -174,12 +179,98 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
     }
   }
 
+  /// Deplacer : choix d'un autre creneau libre du meme praticien, confirmation, puis
+  /// POST .../deplacer. Si le creneau est pris (409), rien ne change et on le dit.
+  Future<void> _deplacer(Map<String, dynamic> rdv) async {
+    final token = _auth.accessToken;
+    if (token == null) return;
+    final List<Map<String, dynamic>> libres;
+    try {
+      final tous = await widget.api.creneaux(identifiant(rdv['medecinId']));
+      final maintenant = DateTime.now();
+      libres = tous
+          .where((c) =>
+              c['disponible'] != false &&
+              identifiant(c['id']) != identifiant(rdv['creneauId']) &&
+              (DateTime.tryParse(identifiant(c['debut']))?.isAfter(maintenant) ?? false))
+          .toList()
+        ..sort((a, b) => identifiant(a['debut']).compareTo(identifiant(b['debut'])));
+    } on Exception catch (e) {
+      _message(messageErreur(e));
+      return;
+    }
+    if (!mounted) return;
+    final choisi = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(t('Choisissez un nouveau créneau', 'اختر موعدًا جديدًا')),
+        children: libres.isEmpty
+            ? [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  child: Text(t('Aucun autre créneau disponible pour le moment.',
+                      'لا توجد مواعيد أخرى متاحة حاليًا.')),
+                ),
+              ]
+            : [
+                for (final c in libres)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, c),
+                    child: Text(formaterDateIso(identifiant(c['debut']))),
+                  ),
+              ],
+      ),
+    );
+    if (choisi == null || !mounted) return;
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('Déplacer ce rendez-vous ?', 'نقل هذا الموعد؟')),
+        content: Text('${_nomMedecin(rdv)}\n${_dateRdv(rdv)} → '
+            '${formaterDateIso(identifiant(choisi['debut']))}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t('Non', 'لا')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t('Oui, déplacer', 'نعم، انقل')),
+          ),
+        ],
+      ),
+    );
+    if (confirme != true) return;
+    try {
+      await widget.api.deplacer(identifiant(rdv['id']), identifiant(choisi['id']), token);
+      _message(messageRendezVousDeplace(choisi['debut']));
+    } on ApiException catch (e) {
+      if (e.nonAutorise) _auth.seDeconnecter();
+      _message(e.conflit ? messageDeplacementRefuse(e.message) : e.message);
+    } on Exception catch (e) {
+      _message(messageErreur(e));
+    }
+    if (!mounted) return;
+    if (_auth.estConnecte) {
+      await _charger();
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// Ouvre la fiche du praticien (« Voir la fiche » / « Reprendre rendez-vous » du site).
+  void _ouvrirFiche(String medecinId) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => FicheMedecinPage(medecinId: medecinId, api: widget.api, auth: _auth),
+    ));
+  }
+
   void _message(String texte) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
   }
 
-  String _dateRdv(Map<String, dynamic> rdv) => formaterDateIso(rdv['debut'] as String);
+  String _dateRdv(Map<String, dynamic> rdv) => formaterDateIso(identifiant(rdv['debut']));
 
   /// Nom du praticien ; « Médecin » suivi de l'identifiant abrege s'il n'a pu etre resolu.
   String _nomMedecin(Map<String, dynamic> rdv) {
@@ -202,7 +293,10 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
           onPressed: () => _donnerAvis(rdv), child: Text(t('Donner mon avis', 'أبدِ رأيك')));
     }
     if (_annulable(rdv)) {
-      return TextButton(onPressed: () => _annuler(rdv), child: Text(t('Annuler', 'إلغاء')));
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        TextButton(onPressed: () => _deplacer(rdv), child: Text(t('Déplacer', 'نقل'))),
+        TextButton(onPressed: () => _annuler(rdv), child: Text(t('Annuler', 'إلغاء'))),
+      ]);
     }
     return null;
   }
@@ -230,13 +324,44 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
     if (_charge) return const Center(child: CircularProgressIndicator());
     final erreur = _erreur;
     if (erreur != null) return VueErreur(message: erreur, onReessayer: _charger);
-    if (_rdvs.isEmpty) return Center(child: Text(t('Aucun rendez-vous.', 'لا توجد مواعيد.')));
+    if (_rdvs.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+              t("Aucun rendez-vous pour le moment. Trouvez un praticien depuis l'accueil et réservez en quelques secondes.",
+                  'لا توجد مواعيد حاليًا. ابحث عن ممارس من الصفحة الرئيسية واحجز في ثوانٍ.'),
+              textAlign: TextAlign.center,
+            ),
+            if (widget.onTrouverPraticien != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: widget.onTrouverPraticien,
+                child: Text(t('Trouver un praticien', 'ابحث عن ممارس')),
+              ),
+            ],
+          ]),
+        ),
+      );
+    }
     final classes = classerRendezVous(_rdvs);
     final lignes = <Widget>[
-      if (classes.aVenir.isNotEmpty) ...[
-        _enTete(t('À venir', 'القادمة')),
-        for (final rdv in classes.aVenir) _ligne(rdv, avecAnnee: false),
-      ],
+      _enTete(t('À venir', 'القادمة')),
+      if (classes.aVenir.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(t('Aucun rendez-vous à venir.', 'لا توجد مواعيد قادمة.')),
+            const SizedBox(width: 8),
+            if (widget.onTrouverPraticien != null)
+              TextButton(
+                onPressed: widget.onTrouverPraticien,
+                child: Text(t('Trouver un praticien', 'ابحث عن ممارس')),
+              ),
+          ]),
+        ),
+      for (final rdv in classes.aVenir) _ligne(rdv, avecAnnee: false),
       if (classes.passes.isNotEmpty) ...[
         _enTete(t('Passés', 'السابقة')),
         for (final rdv in classes.passes) _ligne(rdv, avecAnnee: true),
@@ -263,13 +388,31 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(formaterDateIso(rdv['debut'] as String, avecAnnee: avecAnnee),
+                Text(formaterDateIso(identifiant(rdv['debut']), avecAnnee: avecAnnee),
                     style: texte.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(_nomMedecin(rdv),
                     style: texte.bodyMedium?.copyWith(color: Charte.doux)),
                 const SizedBox(height: 6),
                 PastilleStatut(libelle: _libelleStatut(rdv), statut: rdv['statut']),
+                if (identifiant(rdv['medecinId']).isNotEmpty)
+                  Wrap(spacing: 4, children: [
+                    TextButton(
+                      style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          visualDensity: VisualDensity.compact),
+                      onPressed: () => _ouvrirFiche(identifiant(rdv['medecinId'])),
+                      child: Text(t('Voir la fiche', 'عرض الملف')),
+                    ),
+                    if (avecAnnee)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            visualDensity: VisualDensity.compact),
+                        onPressed: () => _ouvrirFiche(identifiant(rdv['medecinId'])),
+                        child: Text(t('Reprendre rendez-vous', 'احجز موعدًا جديدًا')),
+                      ),
+                  ]),
               ],
             ),
           ),

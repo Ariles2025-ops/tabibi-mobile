@@ -5,10 +5,36 @@ import '../models/conversation.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../utils/espace_pro.dart';
 import '../utils/messagerie.dart';
 import '../widgets/vue_connexion.dart';
 import '../widgets/vue_erreur.dart';
+import '../utils/identifiants.dart';
 import 'conversation_page.dart';
+
+/// Noms des patients du médecin connecté (`GET /api/medecin/patients`), par identifiant ;
+/// vide en cas d'échec (le libellé par défaut prend alors le relais).
+Future<Map<String, String>> nomsPatientsMedecin(ApiService api, String token) async {
+  final noms = <String, String>{};
+  try {
+    for (final p in await api.patientsMedecin(token)) {
+      final Object? nom = p['nomComplet'];
+      if (nom is String && nom.isNotEmpty) noms[identifiant(p['patientId'])] = nom;
+    }
+  } on Exception {
+    // Noms indisponibles.
+  }
+  return noms;
+}
+
+/// Titre du fil pour un médecin (nom du patient) ; null si le jeton n'est pas celui du médecin.
+Future<String?> titrePourMedecin(
+    ApiService api, AuthService auth, Conversation conversation) async {
+  final sujet = auth.sujet;
+  if (sujet == null || sujet != conversation.medecinId) return null;
+  final noms = await nomsPatientsMedecin(api, auth.accessToken ?? '');
+  return noms[conversation.patientId] ?? libellePatientParDefaut(conversation.patientId);
+}
 
 /// Conversations du patient connecte avec ses praticiens : nom du praticien (ou « Médecin »
 /// et son identifiant abrege si sa fiche est indisponible), date du dernier message et
@@ -31,6 +57,8 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
 
   /// Noms des praticiens deja resolus, par identifiant (texte).
   final Map<String, String> _nomsMedecins = {};
+  /// Noms des patients (vue médecin), par identifiant (texte).
+  final Map<String, String> _nomsPatients = {};
   bool _charge = false;
   String? _erreur;
 
@@ -69,7 +97,7 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
       if (!mounted) return;
       // Jeton expire : retour au bouton « Se connecter ».
       if (e.nonAutorise) _auth.seDeconnecter();
-      setState(() => _erreur = e.message);
+      setState(() => _erreur = messageChargement(e, PublicPage.patientsEtMedecins));
     } on Exception catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
@@ -83,6 +111,10 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
   /// identifiant UUID en texte, toujours tente) ; un echec n'empeche pas l'affichage,
   /// « Médecin » (sans identifiant) est alors montre a la place.
   Future<void> _chargerNomsMedecins(List<Conversation> conversations) async {
+    final sujet = _auth.sujet;
+    if (sujet != null && conversations.any((c) => c.medecinId == sujet)) {
+      _nomsPatients.addAll(await nomsPatientsMedecin(widget.api, _auth.accessToken ?? ''));
+    }
     for (final medecinId in conversations.map((c) => c.medecinId).toSet()) {
       if (medecinId.isEmpty || _nomsMedecins.containsKey(medecinId)) continue;
       try {
@@ -95,7 +127,13 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
   }
 
   /// Sans fiche : « Médecin » seul, sans identifiant technique (comme sur le site).
-  String _nomMedecin(Conversation c) => _nomsMedecins[c.medecinId] ?? t('Médecin', 'طبيب');
+  /// Si le jeton est celui du médecin de la conversation, c'est le patient qui est affiché.
+  String _nomMedecin(Conversation c) {
+    if (_auth.sujet == c.medecinId) {
+      return _nomsPatients[c.patientId] ?? libellePatientParDefaut(c.patientId);
+    }
+    return _nomsMedecins[c.medecinId] ?? t('Médecin', 'طبيب');
+  }
 
   /// Ouvre le fil ; au retour, les non lus ont pu changer (la lecture les marque lus).
   Future<void> _ouvrir(Conversation c) async {
@@ -157,8 +195,7 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            t('Aucune conversation pour le moment. Ouvrez-en une depuis la fiche de votre médecin.',
-                'لا توجد محادثات حاليًا. افتح محادثة من صفحة طبيبك.'),
+            texteAucuneConversation(),
             textAlign: TextAlign.center,
           ),
         ),
@@ -184,7 +221,9 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
         _nomMedecin(c),
         style: nonLus ? const TextStyle(fontWeight: FontWeight.bold) : null,
       ),
-      subtitle: Text(libelleActivite(c)),
+      subtitle: Text(c.fermee
+          ? '${libelleActivite(c)} · ${t('Fermée', 'مغلقة')}'
+          : libelleActivite(c)),
       trailing:
           nonLus ? _pastille(context, libelleNonLus(c.nonLus)) : const Icon(Icons.chevron_right),
       onTap: () => _ouvrir(c),

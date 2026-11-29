@@ -7,6 +7,7 @@ import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/session.dart';
 import '../../utils/avis.dart';
+import '../../utils/dates.dart';
 import 'outils_espace.dart';
 
 /// Avis des patients recus par le medecin connecte, comme « Avis des patients » du site :
@@ -66,13 +67,18 @@ class _AvisMedecinPageState extends State<AvisMedecinPage> with AppelsEspace {
     } on ApiException catch (e) {
       if (e.nonAutorise) auth.seDeconnecter();
       if (e.statusCode == 403) {
-        message(t('Cet avis ne vous concerne pas.', 'هذا الرأي لا يخصّك.'));
+        message(messageRefusSignalementAvis(403)!);
+      } else if (e.statusCode == 404) {
+        // Comme le site : l'avis a disparu, on le dit et on recharge la liste.
+        message(messageRefusSignalementAvis(404)!);
+        await recharger();
+        return;
       } else if (e.statusCode != 409) {
         message(e.message);
         if (mounted) setState(() {});
         return;
       } else {
-        message(t('Cet avis a déjà été signalé.', 'تم الإبلاغ عن هذا الرأي من قبل.'));
+        message(messageRefusSignalementAvis(409)!);
       }
     } on Exception catch (e) {
       message(messageErreur(e));
@@ -91,13 +97,7 @@ class _AvisMedecinPageState extends State<AvisMedecinPage> with AppelsEspace {
           return VueVide(t("Aucun avis publié sur votre fiche pour l'instant.",
               'لا توجد آراء منشورة على صفحتك حاليًا.'));
         }
-        final avis = [..._synthese.avis]..sort((a, b) {
-            final da = a.deposeLe;
-            final db = b.deposeLe;
-            if (da == null) return db == null ? 0 : 1;
-            if (db == null) return -1;
-            return db.compareTo(da);
-          });
+        final avis = trierParDateRecente(_synthese.avis, (a) => a.deposeLe);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
