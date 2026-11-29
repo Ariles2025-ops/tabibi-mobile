@@ -5,10 +5,13 @@ import '../models/avis.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../utils/espace_pro.dart';
 import '../utils/avis.dart';
+import '../utils/dates.dart';
 import '../utils/identifiants.dart';
 import '../widgets/vue_connexion.dart';
 import '../widgets/vue_erreur.dart';
+import 'fiche_medecin_page.dart';
 
 /// Avis deposes par le patient connecte : praticien, note, statut, commentaire et date.
 class MesAvisPage extends StatefulWidget {
@@ -56,7 +59,9 @@ class _MesAvisPageState extends State<MesAvisPage> {
       _erreur = null;
     });
     try {
-      final avis = (await widget.api.mesAvis(token)).map(Avis.fromJson).toList();
+      // Les plus recents d'abord, comme sur le site.
+      final avis = trierParDateRecente(
+          (await widget.api.mesAvis(token)).map(Avis.fromJson), (a) => a.deposeLe);
       await _chargerNomsMedecins(avis);
       if (!mounted) return;
       setState(() => _avis = avis);
@@ -64,7 +69,7 @@ class _MesAvisPageState extends State<MesAvisPage> {
       if (!mounted) return;
       // Jeton expire : retour au bouton « Se connecter ».
       if (e.nonAutorise) _auth.seDeconnecter();
-      setState(() => _erreur = e.message);
+      setState(() => _erreur = messageChargement(e, PublicPage.patients));
     } on Exception catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
@@ -85,6 +90,13 @@ class _MesAvisPageState extends State<MesAvisPage> {
         // Fiche indisponible : libelle de repli ([libelleMedecin]).
       }
     }
+  }
+
+  /// Ouvre la fiche du praticien, comme le lien du nom sur le site.
+  void _ouvrirFiche(String medecinId) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => FicheMedecinPage(medecinId: medecinId, api: widget.api, auth: _auth),
+    ));
   }
 
   String _nomMedecin(Avis a) => _nomsMedecins[a.medecinId] ?? libelleMedecin(a.medecinId);
@@ -128,8 +140,8 @@ class _MesAvisPageState extends State<MesAvisPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            t('Aucun avis pour le moment. Vous pourrez en donner un après un rendez-vous honoré.',
-                'لا توجد آراء حاليًا. يمكنك إبداء رأيك بعد موعد تم حضوره.'),
+            t('Aucun avis pour le moment. Vous pouvez noter un rendez-vous honoré depuis « Mes rendez-vous ».',
+                'لا توجد آراء حاليًا. يمكنك تقييم موعد تم حضوره من «مواعيدي».'),
             textAlign: TextAlign.center,
           ),
         ),
@@ -156,6 +168,7 @@ class _MesAvisPageState extends State<MesAvisPage> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.star_outline),
               title: Text(_nomMedecin(a)),
+              onTap: a.medecinId.isEmpty ? null : () => _ouvrirFiche(a.medecinId),
               subtitle: Text('${formaterNote(a.note)} · ${libelleStatutAvisPatient(a.statut)}'),
             ),
             if (commentaire != null) ...[

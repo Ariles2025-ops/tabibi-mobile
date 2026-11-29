@@ -25,9 +25,21 @@ Future<List<http.Request>> requetes(
 }
 
 void main() {
+  testRechercheMedecinsPagination();
   test('corpsCreneau envoie le debut en UTC ISO 8601 et la duree', () {
     final c = corpsCreneau(DateTime.utc(2026, 12, 3, 8), 30);
     expect(c, {'debut': '2026-12-03T08:00:00.000Z', 'dureeMinutes': 30});
+  });
+
+  test('candidature : GET et POST /api/medecin/candidature avec le jeton', () async {
+    final lue = (await requetes((a) => a.maCandidature('j'))).single;
+    expect('${lue.method} ${lue.url.path}', 'GET /api/medecin/candidature');
+    expect(lue.headers['Authorization'], 'Bearer j');
+    final posee = (await requetes((a) => a.deposerCandidature({'nomComplet': 'Dr A'}, 'j'),
+            statut: 201))
+        .single;
+    expect('${posee.method} ${posee.url.path}', 'POST /api/medecin/candidature');
+    expect(jsonDecode(posee.body), {'nomComplet': 'Dr A'});
   });
 
   test('supprimerMonCompte appelle DELETE /api/moi avec le jeton', () async {
@@ -53,6 +65,7 @@ void main() {
     await noter((a) => a.honorerRendezVous('r1', 'j'));
     await noter((a) => a.marquerAbsentMedecin('r1', 'j'));
     await noter((a) => a.annulerParMedecin('r1', 'j'));
+    await noter((a) => a.deplacerParMedecin('r1', 'c9', 'j'));
     await noter((a) => a.creneauxMedecin('j'), corps: []);
     await noter((a) => a.supprimerCreneauMedecin('c1', 'j'));
     await noter((a) => a.listeAttenteMedecin('j'), corps: []);
@@ -62,11 +75,17 @@ void main() {
       'POST /api/rendezvous/r1/honorer',
       'POST /api/medecin/rendezvous/r1/absent',
       'POST /api/medecin/rendezvous/r1/annuler',
+      'POST /api/medecin/rendezvous/r1/deplacer',
       'GET /api/medecin/creneaux',
       'DELETE /api/medecin/creneaux/c1',
       'GET /api/medecin/liste-attente',
       'GET /api/medecin/patients',
     ]);
+  });
+
+  test('deplacerParMedecin poste le nouveau creneau en JSON', () async {
+    final r = (await requetes((a) => a.deplacerParMedecin('r1', 'c9', 'j'))).single;
+    expect(jsonDecode(r.body), {'nouveauCreneauId': 'c9'});
   });
 
   test('ouvrirCreneauMedecin poste le corps JSON du creneau', () async {
@@ -91,6 +110,7 @@ void main() {
     await noter((a) => a.honorerParSecretaire('r1', 'j'));
     await noter((a) => a.absentParSecretaire('r1', 'j'));
     await noter((a) => a.annulerParSecretaire('r1', 'j'));
+    await noter((a) => a.deplacerParSecretaire('r1', 'c9', 'j'));
     await noter((a) => a.patientsCabinet('m1', 'j'), corps: []);
     await noter((a) => a.invitationsCabinet('j'), corps: []);
     await noter((a) => a.accepterInvitation('i1', 'j'));
@@ -104,11 +124,19 @@ void main() {
       'POST /api/secretaire/rendezvous/r1/honorer',
       'POST /api/secretaire/rendezvous/r1/absent',
       'POST /api/secretaire/rendezvous/r1/annuler',
+      'POST /api/secretaire/rendezvous/r1/deplacer',
       'GET /api/secretaire/medecins/m1/patients',
       'GET /api/moi/invitations-cabinet',
       'POST /api/moi/invitations-cabinet/i1/accepter',
       'POST /api/moi/invitations-cabinet/i1/refuser',
     ]);
+  });
+
+  test('emettreOrdonnance poste le corps JSON sur /api/ordonnances', () async {
+    final r = (await requetes((a) => a.emettreOrdonnance({'patientId': 'p1'}, 'j'), statut: 201)).single;
+    expect('${r.method} ${r.url.path}', 'POST /api/ordonnances');
+    expect(r.headers['Authorization'], 'Bearer j');
+    expect(jsonDecode(r.body), {'patientId': 'p1'});
   });
 
   test('espace medecin : secretaires du cabinet (liste, invitation, retrait)', () async {
@@ -132,6 +160,15 @@ void main() {
     expect('${reponse.method} ${reponse.url.path}', 'POST /api/dawini/besoins/b1/reponses');
     expect(
         jsonDecode(reponse.body), {'disponible': true, 'prixDa': 850, 'commentaire': 'En stock'});
+
+    final nommee = (await requetes((a) => a.repondreBesoin('b1', false, 'j', nomPharmacie: ' Pharmacie El Amel ')))
+        .single;
+    expect(jsonDecode(nommee.body), {
+      'nomPharmacie': 'Pharmacie El Amel',
+      'disponible': false,
+      'prixDa': null,
+      'commentaire': null,
+    });
 
     final delivre = (await requetes((a) => a.delivrerOrdonnance('ABC123', 'j'),
             corps: {'valide': true, 'statut': 'DELIVREE'}))
@@ -169,4 +206,44 @@ class _AuthEspion extends AuthService {
     finsDeSession.add(jeton);
     if (echec) throw Exception('hors ligne');
   }
+}
+
+void testRechercheMedecinsPagination() {
+  test('rechercherMedecins : page demandee et total lu dans X-Total-Count', () async {
+    int? total;
+    final vues = <http.Request>[];
+    await http.runWithClient(
+      () => const ApiService(base: 'https://api.test')
+          .rechercherMedecins(specialite: 'generaliste', page: 2, surTotal: (n) => total = n),
+      () => MockClient((r) async {
+        vues.add(r);
+        return http.Response('[]', 200,
+            headers: {'content-type': 'application/json', 'x-total-count': '312'});
+      }),
+    );
+    expect(vues.single.url.queryParameters['page'], '2');
+    expect(vues.single.url.queryParameters['specialite'], 'generaliste');
+    expect(total, 312);
+  });
+
+  test('rechercherMedecins envoie la commune et communes() lit la liste de l API', () async {
+    final vues = <http.Request>[];
+    final communes = await http.runWithClient(
+      () async {
+        const api = ApiService(base: 'https://api.test');
+        await api.rechercherMedecins(wilaya: '16', commune: 'Bab Ezzouar');
+        return api.communes(specialite: 'generaliste', wilaya: '16');
+      },
+      () => MockClient((r) async {
+        vues.add(r);
+        final corps = r.url.path.endsWith('/communes') ? '[{"slug":"alger-centre","nom":"Alger-Centre","nombre":5},'
+            '{"slug":"bab-ezzouar","nom":"Bab Ezzouar","nombre":8}]' : '[]';
+        return http.Response(corps, 200, headers: {'content-type': 'application/json'});
+      }),
+    );
+    expect(vues[0].url.queryParameters['commune'], 'Bab Ezzouar');
+    expect(vues[1].url.path, '/api/medecins/communes');
+    expect(vues[1].url.queryParameters, {'specialite': 'generaliste', 'wilaya': '16'});
+    expect(communes, ['Alger-Centre', 'Bab Ezzouar']);
+  });
 }
