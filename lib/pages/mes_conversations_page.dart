@@ -5,15 +5,12 @@ import '../models/conversation.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../utils/espace_pro.dart';
 import '../utils/messagerie.dart';
 import '../widgets/vue_connexion.dart';
 import '../widgets/vue_erreur.dart';
 import '../utils/identifiants.dart';
 import 'conversation_page.dart';
-
-/// Libellé du patient sans fiche : « Patient » et l'identifiant abrégé (comme le site).
-String libellePatientParDefaut(String patientId) =>
-    t('Patient ${abreger(patientId)}', 'مريض ${abreger(patientId)}');
 
 /// Noms des patients du médecin connecté (`GET /api/medecin/patients`), par identifiant ;
 /// vide en cas d'échec (le libellé par défaut prend alors le relais).
@@ -100,7 +97,7 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
       if (!mounted) return;
       // Jeton expire : retour au bouton « Se connecter ».
       if (e.nonAutorise) _auth.seDeconnecter();
-      setState(() => _erreur = e.message);
+      setState(() => _erreur = messageChargement(e, PublicPage.patientsEtMedecins));
     } on Exception catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
@@ -198,8 +195,7 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            t('Aucune conversation pour le moment. Ouvrez-en une depuis la fiche de votre médecin.',
-                'لا توجد محادثات حاليًا. افتح محادثة من صفحة طبيبك.'),
+            texteAucuneConversation(),
             textAlign: TextAlign.center,
           ),
         ),
@@ -225,7 +221,9 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
         _nomMedecin(c),
         style: nonLus ? const TextStyle(fontWeight: FontWeight.bold) : null,
       ),
-      subtitle: Text(libelleActivite(c)),
+      subtitle: Text(c.fermee
+          ? '${libelleActivite(c)} · ${t('Fermée', 'مغلقة')}'
+          : libelleActivite(c)),
       trailing:
           nonLus ? _pastille(context, libelleNonLus(c.nonLus)) : const Icon(Icons.chevron_right),
       onTap: () => _ouvrir(c),

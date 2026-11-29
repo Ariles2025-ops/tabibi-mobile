@@ -104,10 +104,26 @@ String messageErreur(Object erreur) {
 /// l'appli est en arabe ; tout autre texte est affiché tel quel.
 String traduireErreurServeur(int statut, String texte) {
   if (!Langue.estArabe) return texte;
+  // Un texte déjà arabe reste tel quel ; jamais de français en arabe (comme messageRefusArabe du site).
+  if (RegExp(r'[\u0600-\u06FF]').hasMatch(texte)) return texte;
   final minuscule = texte.toLowerCase();
+  if (statut == 404) return 'العنصر المطلوب غير موجود.';
+  if (statut == 403) return 'تم رفض الوصول: هذا الحساب لا يملك الصلاحيات اللازمة';
+  if (statut == 400) {
+    if (minuscule.contains('chevauch')) return 'هذا الموعد يتداخل مع موعد آخر لديك.';
+    return 'تعذّر تنفيذ الطلب: تحقق من المعلومات المدخلة ثم أعد المحاولة.';
+  }
   if (statut == 409) {
+    // Mêmes refus et mêmes phrases que le site (erreur-api.interceptor.ts).
+    if (minuscule.contains('rendez-vous à venir') || minuscule.contains('rendez-vous a venir')) {
+      return 'لديك بالفعل موعد قادم مع هذا الطبيب: ألغِه لاختيار موعد آخر.';
+    }
+    if (minuscule.contains('chevauche')) return 'هذا الموعد يتداخل مع موعد آخر لديك.';
     if (minuscule.contains('déjà passé') || minuscule.contains('deja passe')) {
       return 'هذا الموعد قد مضى بالفعل.';
+    }
+    if (minuscule.contains('pris') || minuscule.contains('réservé')) {
+      return 'هذا الموعد حُجز للتوّ.';
     }
     if (minuscule.contains('créneau') || minuscule.contains('creneau')) {
       return 'هذا الموعد لم يعد متاحًا.';
@@ -133,6 +149,7 @@ class ApiService {
   Future<List<Map<String, dynamic>>> rechercherMedecins({
     String? specialite,
     String? wilaya,
+    String? commune,
     String? q,
     int page = 0,
     void Function(int total)? surTotal,
@@ -140,6 +157,7 @@ class ApiService {
     final params = <String, String>{};
     if (specialite != null && specialite.isNotEmpty) params['specialite'] = specialite;
     if (wilaya != null && wilaya.isNotEmpty) params['wilaya'] = wilaya;
+    if (commune != null && commune.isNotEmpty) params['commune'] = commune;
     if (q != null && q.isNotEmpty) params['q'] = q;
     if (page > 0) params['page'] = '$page';
     final uri = Uri.parse('$base/api/medecins').replace(queryParameters: params);
@@ -148,6 +166,24 @@ class ApiService {
     final total = int.tryParse(res.headers['x-total-count'] ?? '');
     if (total != null) surTotal?.call(total);
     return liste;
+  }
+
+  /// Communes ou exercent des praticiens (GET /api/medecins/communes), selon [specialite] et
+  /// [wilaya] ; sert au menu « Commune » une fois la wilaya choisie.
+  Future<List<String>> communes({String? specialite, String? wilaya}) async {
+    final params = <String, String>{};
+    if (specialite != null && specialite.isNotEmpty) params['specialite'] = specialite;
+    if (wilaya != null && wilaya.isNotEmpty) params['wilaya'] = wilaya;
+    final uri = Uri.parse('$base/api/medecins/communes').replace(queryParameters: params);
+    final res = await _Http.get(uri);
+    _verifier(res, '/api/medecins/communes');
+    // L'API renvoie des objets {slug, nom, nombre} ; on garde les noms non vides.
+    return (_json(res) as List)
+        .whereType<Map>()
+        .map((c) => c['nom'])
+        .whereType<String>()
+        .where((nom) => nom.isNotEmpty)
+        .toList();
   }
 
   /// Fiche publique d'un praticien ([id] : UUID en texte) :
@@ -346,6 +382,14 @@ class ApiService {
       body: jsonEncode({'contenu': contenu}),
     );
     return _objet(res, chemin);
+  }
+
+  /// Ferme une conversation (POST /api/conversations/{id}/fermer), reserve au medecin :
+  /// le patient ne peut plus y ecrire (comme « Fermer la conversation » sur le site).
+  Future<void> fermerConversation(String conversationId, String token) async {
+    final chemin = '/api/conversations/${Uri.encodeComponent(conversationId)}/fermer';
+    final res = await _Http.post(Uri.parse('$base$chemin'), headers: _bearer(token));
+    _verifier(res, chemin);
   }
 
   /// Depose un avis sur un rendez-vous honore (201) : {id, rendezVousId, medecinId, note,
@@ -687,15 +731,18 @@ class ApiService {
     return _liste(res, '/api/dawini/besoins');
   }
 
-  /// Reponse de la pharmacie connectee a un besoin (201) ; le nom affiche est celui de son profil.
+  /// Reponse de la pharmacie connectee a un besoin (201), comme le site : le corps porte
+  /// `nomPharmacie` (nom du profil de la pharmacie), affiche au patient ; 400 si incomplete.
   Future<Map<String, dynamic>> repondreBesoin(
     String besoinId,
     bool disponible,
     String token, {
     int? prixDa,
     String? commentaire,
+    String? nomPharmacie,
   }) =>
       _postJson('/api/dawini/besoins/${Uri.encodeComponent(besoinId)}/reponses', token, {
+        if (nomPharmacie != null && nomPharmacie.trim().isNotEmpty) 'nomPharmacie': nomPharmacie.trim(),
         'disponible': disponible,
         'prixDa': prixDa,
         'commentaire': commentaire,

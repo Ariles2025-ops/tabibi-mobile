@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../i18n/langue.dart';
 import '../../services/api_service.dart';
+import '../../utils/espace_pro.dart';
 import '../../services/auth_service.dart';
 import '../../services/session.dart';
 import '../../utils/dates.dart';
@@ -27,6 +28,9 @@ class _ListeAttenteMedecinPageState extends State<ListeAttenteMedecinPage> with 
   late final AuthService auth = widget.auth ?? session;
   List<Map<String, dynamic>> _inscrits = [];
   final Map<String, Map<String, dynamic>> _patients = {};
+
+  @override
+  String libelleChargement(ApiException e) => messageChargement(e, PublicPage.medecins);
 
   @override
   void initState() {
@@ -86,17 +90,18 @@ class _ListeAttenteMedecinPageState extends State<ListeAttenteMedecinPage> with 
             final ins = tries[i];
             final id = identifiant(ins['patientId']);
             final p = _patients[id];
-            final nom =
-                (p?['nomComplet'] as String?) ?? t('Patient ${abreger(id)}', 'مريض ${abreger(id)}');
-            final tel = p?['telephone'] as String?;
+            final saisi = (p?['nomComplet'] as String?)?.trim() ?? '';
+            final nom = saisi.isNotEmpty ? saisi : libellePatientParDefaut(id);
+            final tel = (p?['telephone'] as String?)?.trim();
             final date = DateTime.tryParse('${ins['inscritLe']}');
             return ListTile(
               leading: CircleAvatar(child: Text('${i + 1}')),
               title: Text(nom),
               subtitle: Text([
                 if (tel != null && tel.isNotEmpty) tel,
-                if (date != null)
-                  t('Inscrit le ${formaterDateHeure(date)}', 'سُجّل في ${formaterDateHeure(date)}'),
+                date != null
+                    ? t('Inscrit le ${formaterDateHeure(date)}', 'سُجّل في ${formaterDateHeure(date)}')
+                    : t("Date d'inscription inconnue", 'تاريخ التسجيل غير معروف'),
               ].join(' · ')),
             );
           },
@@ -124,6 +129,11 @@ class CabinetsPage extends StatefulWidget {
 class _CabinetsPageState extends State<CabinetsPage> with AppelsEspace {
   @override
   late final AuthService auth = widget.auth ?? session;
+
+  /// 403 au chargement : « Cette page est réservée aux secrétaires. », comme le site.
+  @override
+  String libelleChargement(ApiException e) => messageChargement(e, PublicPage.secretaires);
+
   List<Map<String, dynamic>> _cabinets = [];
   Map<String, String> _noms = {};
 
@@ -203,7 +213,7 @@ class _CabinetsPageState extends State<CabinetsPage> with AppelsEspace {
 }
 
 /// Invitations a rejoindre le cabinet d'un medecin (tout compte connecte) : accepter donne
-/// l'espace secretaire (a la prochaine connexion), refuser fait disparaitre l'invitation.
+/// l'espace secretaire (jeton renouvele aussitot ; repli : a la prochaine connexion), refuser fait disparaitre l'invitation.
 class InvitationsCabinetPage extends StatefulWidget {
   const InvitationsCabinetPage({super.key, this.api = const ApiService(), this.auth});
 
@@ -248,10 +258,17 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
       return true;
     });
     if (fait != true) return;
+    if (accepter && await auth.rafraichir()) {
+      // Comme le site : le jeton renouvelé porte déjà le rôle SECRETAIRE, l'espace s'ouvre seul.
+      message(t('Invitation acceptée : votre espace secrétaire est ouvert.',
+          'تم قبول الدعوة: تم فتح فضاء السكرتارية.'));
+      if (mounted) Navigator.of(context).pop(true);
+      return;
+    }
     message(accepter
         ? t('Invitation acceptée : reconnectez-vous pour ouvrir l\'espace secrétaire.',
             'تم قبول الدعوة: أعد تسجيل الدخول لفتح فضاء السكرتارية.')
-        : t('Invitation refusée', 'تم رفض الدعوة'));
+        : t('Invitation refusée : le médecin est prévenu.', 'تم رفض الدعوة وتم إعلام الطبيب.'));
     await recharger();
   }
 
@@ -267,6 +284,13 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Mise en garde du site : n'accepter que si l'on travaille reellement pour ce medecin.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(t(
+                  "Un médecin vous propose de gérer l'agenda de son cabinet (rendez-vous, créneaux, patients). Acceptez seulement si vous travaillez réellement pour lui.",
+                  'يقترح عليك طبيب إدارة مواعيد عيادته (المواعيد والفترات المتاحة والمرضى). اقبل فقط إذا كنت تعمل لديه فعلًا.')),
+            ),
             for (final inv in _invitations)
               Card(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -276,9 +300,13 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t('${_nom(inv)} vous invite à gérer son cabinet.',
+                        t('${_nom(inv)} vous invite à gérer l\'agenda de son cabinet.',
                             '${_nom(inv)} يدعوك لإدارة عيادته.'),
                       ),
+                      if (_dateInvitation(inv) != null)
+                        Text(
+                            '${t('Invitation du', 'دعوة بتاريخ')} ${_dateInvitation(inv)}',
+                            style: const TextStyle(fontSize: 13, color: Colors.black54)),
                       const SizedBox(height: 8),
                       Wrap(spacing: 8, children: [
                         FilledButton(
@@ -298,6 +326,12 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
         );
       }),
     );
+  }
+
+  /// Date de l'invitation, ou null si absente/illisible (comme le site, qui ne l'affiche alors pas).
+  String? _dateInvitation(Map<String, dynamic> inv) {
+    final d = DateTime.tryParse('${inv['creeLe'] ?? ''}');
+    return d == null ? null : formaterDateHeure(d, avecAnnee: true);
   }
 
   String _nom(Map<String, dynamic> inv) {

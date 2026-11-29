@@ -1,6 +1,8 @@
 // Semaine type, fiche du medecin et rendez-vous pris au telephone : corps JSON des routes
 // (contrats des tickets tabibi-backend) et validations, sans dependance a Flutter.
 
+import '../i18n/langue.dart';
+
 /// Jours de la semaine type : (valeur API, libelle FR, libelle AR), du lundi au dimanche.
 const List<(String, String, String)> joursSemaineType = [
   ('LUNDI', 'Lun', 'الإثنين'),
@@ -89,6 +91,11 @@ bool telephoneAlgerienValide(String texte) {
   return RegExp(r'^(\+213|00213|0)[1-9]\d{7,8}$').hasMatch(chiffres);
 }
 
+/// Message d'un numero de cabinet invalide dans « Ma fiche », mot pour mot celui du site.
+String get messageTelephoneCabinetInvalide =>
+    t('Numéro invalide (ex. 021 12 34 56, 0550 12 34 56 ou +213 550 12 34 56).',
+        'رقم غير صحيح (مثال: 021 12 34 56 أو 0550 12 34 56 أو ‎+213 550 12 34 56).');
+
 /// Corps de PUT /api/medecin/fiche.
 Map<String, dynamic> corpsFiche({
   required String adresse,
@@ -117,7 +124,19 @@ Set<String> languesDe(Object? brut) {
 
 // --- RDV pris au telephone ---
 
-const int maxMotif = 300;
+const int maxMotif = 200;
+
+/// Nom du patient : 120 caracteres au plus, comme le formulaire du site (rdv-telephone.component.ts).
+const int maxNomPatient = 120;
+
+/// Mêmes phrases que le formulaire « RDV pris au téléphone » du site.
+String get messageNomPatientRequis => t('Indiquez le nom du patient.', 'أدخل اسم المريض.');
+String get messageTelephonePatientInvalide => t('Indiquez un numéro algérien valide (ex. 0550 12 34 56).',
+    'أدخل رقمًا جزائريًا صحيحًا (مثال: 0550 12 34 56).');
+
+/// 403 : le cabinet n'est pas rattaché à la secrétaire connectée (comme le site).
+String get messageCabinetNonRattache =>
+    t('Ce cabinet ne vous est pas rattaché.', 'هذه العيادة غير مرتبطة بحسابك.');
 
 /// Corps de POST /api/secretaire/medecins/{id}/rendezvous ; le motif est omis s'il est vide.
 Map<String, dynamic> corpsRdvTelephone({
@@ -132,3 +151,25 @@ Map<String, dynamic> corpsRdvTelephone({
       'telephonePatient': telephonePatient.trim(),
       if (motif.trim().isNotEmpty) 'motif': motif.trim(),
     };
+
+/// Resume d'une serie de creneaux, accorde comme sur le site :
+/// « 1 créneau créé, 0 ignoré » / « 3 créneaux créés, 1 ignoré ».
+String resumeCreneauxCrees(int crees, int ignores) => t(
+    '$crees ${crees > 1 ? 'créneaux créés' : 'créneau créé'}, '
+        '$ignores ${ignores > 1 ? 'ignorés' : 'ignoré'}',
+    'تم إنشاء $crees موعدًا، وتم تجاهل $ignores');
+
+/// Confirmation apres l'ajout de [n] creneaux : « 1 créneau ajouté » / « 2 créneaux ajoutés ».
+String creneauxAjoutes(int n) => t('$n ${n > 1 ? 'créneaux ajoutés' : 'créneau ajouté'}',
+    'تمت إضافة $n ${n > 1 ? 'مواعيد' : 'موعدًا'}');
+
+/// Apercu avant creation de [n] creneaux : « 1 créneau sera créé » / « 3 créneaux seront créés ».
+String apercuCreneauxACreer(int n) => n <= 0
+    ? t('Aucun créneau ne sera créé.', 'لن يتم إنشاء أي موعد.')
+    : t(n > 1 ? '$n créneaux seront créés.' : '$n créneau sera créé.',
+        n > 1 ? 'سيتم إنشاء $n مواعيد.' : 'سيتم إنشاء موعد واحد.');
+
+/// Message d'une serie interrompue : « 2 créneaux créés sur 5 : erreur ».
+String creneauxCreesSurTotal(int crees, int total, String erreur) => t(
+    '$crees ${crees > 1 ? 'créneaux créés' : 'créneau créé'} sur $total : $erreur',
+    'تم إنشاء $crees من $total: $erreur');

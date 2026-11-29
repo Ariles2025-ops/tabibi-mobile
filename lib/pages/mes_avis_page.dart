@@ -5,7 +5,9 @@ import '../models/avis.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/session.dart';
+import '../utils/espace_pro.dart';
 import '../utils/avis.dart';
+import '../utils/dates.dart';
 import '../utils/identifiants.dart';
 import '../widgets/vue_connexion.dart';
 import '../widgets/vue_erreur.dart';
@@ -57,7 +59,9 @@ class _MesAvisPageState extends State<MesAvisPage> {
       _erreur = null;
     });
     try {
-      final avis = (await widget.api.mesAvis(token)).map(Avis.fromJson).toList();
+      // Les plus recents d'abord, comme sur le site.
+      final avis = trierParDateRecente(
+          (await widget.api.mesAvis(token)).map(Avis.fromJson), (a) => a.deposeLe);
       await _chargerNomsMedecins(avis);
       if (!mounted) return;
       setState(() => _avis = avis);
@@ -65,7 +69,7 @@ class _MesAvisPageState extends State<MesAvisPage> {
       if (!mounted) return;
       // Jeton expire : retour au bouton « Se connecter ».
       if (e.nonAutorise) _auth.seDeconnecter();
-      setState(() => _erreur = e.message);
+      setState(() => _erreur = messageChargement(e, PublicPage.patients));
     } on Exception catch (e) {
       if (mounted) setState(() => _erreur = messageErreur(e));
     } finally {
@@ -136,8 +140,8 @@ class _MesAvisPageState extends State<MesAvisPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            t('Aucun avis pour le moment. Vous pourrez en donner un après un rendez-vous honoré.',
-                'لا توجد آراء حاليًا. يمكنك إبداء رأيك بعد موعد تم حضوره.'),
+            t('Aucun avis pour le moment. Vous pouvez noter un rendez-vous honoré depuis « Mes rendez-vous ».',
+                'لا توجد آراء حاليًا. يمكنك تقييم موعد تم حضوره من «مواعيدي».'),
             textAlign: TextAlign.center,
           ),
         ),
