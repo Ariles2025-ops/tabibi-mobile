@@ -934,6 +934,16 @@ void main() {
     expect(find.text('Trouver un praticien'), findsNothing); // sans accueil vers lequel revenir
   });
 
+  testWidgets('mes rendez-vous : le nombre de rendez-vous suit « À venir » et « Passés », comme le site',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MesRendezVousPage(api: const FakeApiServiceSeulementPasse(), auth: sessionConnectee()),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('compte-À venir'))).data, '0');
+    expect(tester.widget<Text>(find.byKey(const Key('compte-Passés'))).data, '1');
+  });
+
   testWidgets(
       "mes rendez-vous : « Voir la fiche », « Reprendre rendez-vous » (passés) et « Non, garder » comme sur le site",
       (tester) async {
