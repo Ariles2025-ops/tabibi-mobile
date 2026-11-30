@@ -4,6 +4,13 @@ import 'package:tabibi_mobile/services/api_service.dart';
 import 'package:tabibi_mobile/utils/espace_pro.dart';
 
 void main() {
+  group('lienTelephone', () {
+    test('retire espaces, points, tirets et parenthèses du numéro', () {
+      expect(lienTelephone('0661 00.00-00').toString(), 'tel:0661000000');
+      expect(lienTelephone('+213 (550) 12 34 56').toString(), 'tel:+213550123456');
+    });
+  });
+
   group('telephonePatientRdv', () {
     test('préfère le numéro saisi sur le rendez-vous, sinon celui de la fiche patient', () {
       expect(telephonePatientRdv(' 0661000000 ', '0550123456'), '0661000000');

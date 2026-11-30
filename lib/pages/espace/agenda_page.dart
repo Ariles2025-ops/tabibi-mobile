@@ -312,7 +312,7 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
       ]),
       onTap: tel.isEmpty
           ? null
-          : () => launchUrl(Uri(scheme: 'tel', path: tel.replaceAll(RegExp(r'[\s.\-()]'), ''))),
+          : () => launchUrl(lienTelephone(tel)),
       trailing: actionsCabinetPossibles(rdv['statut']) || _ordonnancePossible(rdv)
           ? PopupMenuButton<ActionRdv>(
               tooltip: t('Actions', 'إجراءات'),
