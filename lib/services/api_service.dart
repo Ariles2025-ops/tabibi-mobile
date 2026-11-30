@@ -122,6 +122,17 @@ String traduireErreurServeur(int statut, String texte) {
     if (minuscule.contains('déjà passé') || minuscule.contains('deja passe')) {
       return 'هذا الموعد قد مضى بالفعل.';
     }
+    // Refus propres au cabinet, testés avant « pris » / « réservé » qui les captaient à tort
+    // (mêmes phrases que messageConflit du site).
+    if (minuscule.contains("annulez d'abord") || minuscule.contains('annulez d’abord')) {
+      return 'هذا الموعد محجوز: ألغِ الحجز أولًا.';
+    }
+    if (minuscule.contains('créneau existe déjà') || minuscule.contains('creneau existe deja')) {
+      return 'يوجد موعد في هذا الوقت بالفعل.';
+    }
+    if (minuscule.contains('par téléphone') || minuscule.contains('par telephone')) {
+      return 'هذا الموعد حُجز عبر الهاتف: ليس للمريض حساب.';
+    }
     if (minuscule.contains('pris') || minuscule.contains('réservé')) {
       return 'هذا الموعد حُجز للتوّ.';
     }

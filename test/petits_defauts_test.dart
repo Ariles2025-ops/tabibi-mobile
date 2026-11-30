@@ -40,6 +40,16 @@ void main() {
     expect(traduireErreurServeur(409, 'Autre chose'), 'تعذّر الإجراء: تغيّر الوضع في الأثناء');
   });
 
+  test('409 en arabe : refus propres au cabinet, comme le site (messageConflit)', () {
+    Langue.courante.value = Langue.arabe;
+    expect(traduireErreurServeur(409, "Ce créneau est réservé : annulez d'abord le rendez-vous."),
+        'هذا الموعد محجوز: ألغِ الحجز أولًا.');
+    expect(traduireErreurServeur(409, 'Un créneau existe déjà sur cet horaire.'),
+        'يوجد موعد في هذا الوقت بالفعل.');
+    expect(traduireErreurServeur(409, 'Ce rendez-vous a été pris par téléphone : le patient n\'a pas de compte.'),
+        'هذا الموعد حُجز عبر الهاتف: ليس للمريض حساب.');
+  });
+
   test('400, 403 et 404 en arabe : jamais de français, comme le site (messageRefusArabe)', () {
     const refus = "Seul le patient du rendez-vous peut donner son avis.";
     expect(traduireErreurServeur(403, refus), refus); // français : texte du serveur
