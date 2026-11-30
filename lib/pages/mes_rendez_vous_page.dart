@@ -347,7 +347,7 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
     }
     final classes = classerRendezVous(_rdvs);
     final lignes = <Widget>[
-      _enTete(t('À venir', 'القادمة')),
+      _enTete(t('À venir', 'القادمة'), classes.aVenir.length),
       if (classes.aVenir.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -363,16 +363,23 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
         ),
       for (final rdv in classes.aVenir) _ligne(rdv, avecAnnee: false),
       if (classes.passes.isNotEmpty) ...[
-        _enTete(t('Passés', 'السابقة')),
+        _enTete(t('Passés', 'السابقة'), classes.passes.length),
         for (final rdv in classes.passes) _ligne(rdv, avecAnnee: true),
       ],
     ];
     return ListView(padding: const EdgeInsets.all(16), children: lignes);
   }
 
-  Widget _enTete(String titre) => Padding(
+  /// Titre de section suivi du nombre de rendez-vous, comme le site (« À venir 3 »).
+  Widget _enTete(String titre, int nombre) => Padding(
         padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
-        child: Text(titre, style: Theme.of(context).textTheme.titleMedium),
+        child: Row(children: [
+          Text(titre, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(width: 8),
+          Text('$nombre',
+              key: Key('compte-$titre'),
+              style: Theme.of(context).textTheme.bodyMedium),
+        ]),
       );
 
   Widget _ligne(Map<String, dynamic> rdv, {required bool avecAnnee}) {
