@@ -454,3 +454,7 @@ String telephonePatientRdv(Object? saisi, Object? repertoire) {
   }
   return '';
 }
+
+/// Lien `tel:` d'un numero (espaces, points, tirets et parentheses retires), comme le site.
+Uri lienTelephone(String numero) =>
+    Uri(scheme: 'tel', path: numero.replaceAll(RegExp(r'[\s.\-()]'), ''));

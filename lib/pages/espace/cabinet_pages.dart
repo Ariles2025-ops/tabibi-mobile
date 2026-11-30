@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../i18n/langue.dart';
 import '../../services/api_service.dart';
@@ -92,17 +93,27 @@ class _ListeAttenteMedecinPageState extends State<ListeAttenteMedecinPage> with 
             final p = _patients[id];
             final saisi = (p?['nomComplet'] as String?)?.trim() ?? '';
             final nom = saisi.isNotEmpty ? saisi : libellePatientParDefaut(id);
-            final tel = (p?['telephone'] as String?)?.trim();
+            final tel = (p?['telephone'] as String?)?.trim() ?? '';
             final date = DateTime.tryParse('${ins['inscritLe']}');
+            final inscrit = date != null
+                ? t('Inscrit le ${formaterDateHeure(date)}', 'سُجّل في ${formaterDateHeure(date)}')
+                : t("Date d'inscription inconnue", 'تاريخ التسجيل غير معروف');
+            final aTel = tel.isNotEmpty;
+            // Numero appelable d'un geste, comme le lien « tel: » du site.
             return ListTile(
               leading: CircleAvatar(child: Text('${i + 1}')),
               title: Text(nom),
-              subtitle: Text([
-                if (tel != null && tel.isNotEmpty) tel,
-                date != null
-                    ? t('Inscrit le ${formaterDateHeure(date)}', 'سُجّل في ${formaterDateHeure(date)}')
-                    : t("Date d'inscription inconnue", 'تاريخ التسجيل غير معروف'),
-              ].join(' · ')),
+              subtitle: aTel
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.phone, size: 14),
+                        const SizedBox(width: 4),
+                        Text(tel, textDirection: TextDirection.ltr),
+                      ]),
+                      Text(inscrit),
+                    ])
+                  : Text(inscrit),
+              onTap: aTel ? () => launchUrl(lienTelephone(tel)) : null,
             );
           },
         );
