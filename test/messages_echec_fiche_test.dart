@@ -22,6 +22,14 @@ void main() {
     expect(messageEchecInscription(const ApiException(500, 'Panne')), 'Panne');
   });
 
+  test('une fiche introuvable (404) dit « Praticien introuvable. » comme le site', () {
+    expect(messageEchecChargementFiche(const ApiException(404, 'Ressource introuvable')),
+        'Praticien introuvable.');
+    expect(messageEchecChargementFiche(const ApiException(500, 'Panne')), 'Panne');
+    Langue.courante.value = Langue.arabe;
+    expect(messageEchecChargementFiche(const ApiException(404, 'x')), 'الممارس غير موجود.');
+  });
+
   test('ces messages existent en arabe', () {
     Langue.courante.value = Langue.arabe;
     expect(messageEchecReservation(const ApiException(403, 'x')),
