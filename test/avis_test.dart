@@ -95,6 +95,12 @@ void main() {
     expect(formaterDecimal(5.0), '5,0');
   });
 
+  test("indicationNote : « Choisissez une note de 1 à 5 » tant qu'aucune note n'est choisie", () {
+    expect(indicationNote(null), 'Choisissez une note de 1 à 5');
+    expect(indicationNote(0), 'Choisissez une note de 1 à 5');
+    expect(indicationNote(4), '4 / 5');
+  });
+
   test('formaterNote, libelleStatutAvis et dateAvis mettent en forme un avis', () {
     expect(formaterNote(4), '4 / 5');
     expect(libelleStatutAvis('PUBLIE'), 'Publié');
