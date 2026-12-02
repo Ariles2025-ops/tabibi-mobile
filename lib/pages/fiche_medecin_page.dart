@@ -36,6 +36,13 @@ String messageEchecReservation(ApiException e) => switch (e.statusCode) {
       _ => e.message,
     };
 
+/// Message d'un echec de chargement de la fiche, comme le site : un 404 (praticien retire ou
+/// ancien lien) dit « Praticien introuvable. » ; tout autre echec garde son message habituel.
+String messageEchecChargementFiche(Object erreur) =>
+    erreur is ApiException && erreur.introuvable
+        ? t('Praticien introuvable.', 'الممارس غير موجود.')
+        : messageErreur(erreur);
+
 /// Message d'un echec d'inscription a la liste d'attente, comme le site : 403 = compte non
 /// patient, 404 = praticien introuvable ; tout autre statut garde le message de l'API.
 String messageEchecInscription(ApiException e) => switch (e.statusCode) {
@@ -195,7 +202,7 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
         _avis = avis;
       });
     } on Exception catch (e) {
-      if (mounted) setState(() => _erreur = messageErreur(e));
+      if (mounted) setState(() => _erreur = messageEchecChargementFiche(e));
     } finally {
       if (mounted) setState(() => _charge = false);
     }
@@ -481,7 +488,7 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
     final medecin = _medecin;
     if (erreur != null || medecin == null) {
       return VueErreur(
-          message: erreur ?? t('Médecin introuvable', 'الطبيب غير موجود'),
+          message: erreur ?? t('Praticien introuvable.', 'الممارس غير موجود.'),
           onReessayer: _charger);
     }
     final texte = Theme.of(context).textTheme;
