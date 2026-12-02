@@ -29,6 +29,12 @@ String formaterMoyenne(SyntheseAvis synthese) {
 /// « 4 / 5 ».
 String formaterNote(int note) => '$note / 5';
 
+/// Indication sous les boutons de note, comme le site : « 4 / 5 » une fois la note choisie,
+/// sinon « Choisissez une note de 1 à 5 » (le bouton d'envoi reste inactif sans note).
+String indicationNote(int? note) => noteValide(note)
+    ? formaterNote(note!)
+    : t('Choisissez une note de 1 à 5', 'اختر تقييمًا من 1 إلى 5');
+
 /// « PUBLIE » -> « Publié », « SIGNALE » -> « Signalé », « MASQUE » -> « Masqué » ;
 /// toute autre valeur suit la mise en forme generique ([libelleStatut]).
 String libelleStatutAvis(Object? statut) {
