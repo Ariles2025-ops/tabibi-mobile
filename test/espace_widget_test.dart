@@ -50,6 +50,9 @@ class FakeEspaceApi extends ApiService {
   Map<String, dynamic>? resultatVerification;
   bool codeInconnu404 = false;
   bool besoinDejaRepondu = false;
+
+  /// Lecture du profil en echec (serveur indisponible) tant que vrai.
+  bool profilEnPanne = false;
   bool besoinSansNom = false;
 
   @override
@@ -153,6 +156,7 @@ class FakeEspaceApi extends ApiService {
 
   @override
   Future<Map<String, dynamic>> monProfil(String token) async {
+    if (profilEnPanne) throw const ApiException(503, 'Service indisponible.');
     if (wilayaProfil == null) throw const ApiException(404, 'Profil non renseigné.');
     return {'nomComplet': 'Karim Haddad', 'wilayaCode': wilayaProfil, 'langue': 'fr'};
   }
@@ -1070,6 +1074,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.appels, contains('repondre b1 true 850'));
     expect(api.nomsPharmacie, ['Karim Haddad']); // nom du profil, comme le site
+  });
+
+  testWidgets('pharmacie sans profil : invitation a le renseigner, comme le site', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE'], wilayaProfil: null);
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    expect(find.text('Renseignez le nom et la wilaya de votre pharmacie'), findsOneWidget);
+    expect(find.text('Mon profil'), findsOneWidget);
+    expect(find.text('Réessayer'), findsNothing);
+  });
+
+  testWidgets('profil de la pharmacie illisible : message et « Réessayer » relit le profil', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE'])..profilEnPanne = true;
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    expect(find.textContaining('Impossible de charger le profil de votre pharmacie'), findsOneWidget);
+    expect(find.text('Renseignez le nom et la wilaya de votre pharmacie'), findsNothing);
+    api.profilEnPanne = false;
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Impossible de charger le profil'), findsNothing);
+    expect(find.text('Ventoline'), findsOneWidget); // wilaya du profil relue
+  });
+
+  testWidgets('pharmacie au profil complet : aucun bandeau de profil', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE']);
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    expect(find.text('Mon profil'), findsNothing);
+    expect(find.text('Réessayer'), findsNothing);
   });
 
   testWidgets('un besoin sans nom de medicament n\'affiche jamais « null »', (tester) async {
