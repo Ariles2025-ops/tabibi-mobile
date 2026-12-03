@@ -70,7 +70,7 @@ class _VerifierOrdonnancePageState extends State<VerifierOrdonnancePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(t('Vérifier une ordonnance', 'التحقق من وصفة'))),
+      appBar: AppBar(title: Text(t('Vérifier une ordonnance', 'التحقق من وصفة طبية'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
