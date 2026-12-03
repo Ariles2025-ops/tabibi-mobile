@@ -792,15 +792,21 @@ class _RecherchePageState extends State<RecherchePage> {
                 : t('Téléconsultation · Bientôt', 'الاستشارة عن بُعد · قريبًا'),
             visioActive ? _ouvrirTeleconsultations : null,
           ),
-          puce(Icons.chat_bubble_outline, t('Messagerie', 'الرسائل'),
-              _ouvrirMessagerie),
-          puce(Icons.star_outline, t('Mes avis', 'آرائي'), _ouvrirMesAvis),
-          puce(Icons.local_pharmacy_outlined,
-              t('Dawini (pharmacies)', 'داويني (الصيدليات)'), _ouvrirDawini),
-          puce(
-              Icons.hourglass_top_outlined,
-              t("Mes listes d'attente", 'قوائم الانتظار'),
-              _ouvrirListesAttente),
+          // Comme « Mon compte » et le site : la messagerie est reservee aux patients et medecins ;
+          // « Mes avis », « Dawini » et « Mes listes d'attente » sont des pages de patient (un compte
+          // professionnel y recevrait « Cette page est reservee aux patients »).
+          if (peutUtiliserMessagerie(_roles))
+            puce(Icons.chat_bubble_outline, t('Messagerie', 'الرسائل'),
+                _ouvrirMessagerie),
+          if (!comptePro(_roles)) ...[
+            puce(Icons.star_outline, t('Mes avis', 'آرائي'), _ouvrirMesAvis),
+            puce(Icons.local_pharmacy_outlined,
+                t('Dawini (pharmacies)', 'داويني (الصيدليات)'), _ouvrirDawini),
+            puce(
+                Icons.hourglass_top_outlined,
+                t("Mes listes d'attente", 'قوائم الانتظار'),
+                _ouvrirListesAttente),
+          ],
           puce(Icons.badge_outlined, t('Mon profil', 'ملفي الشخصي'),
               _ouvrirMonProfil),
           puce(
