@@ -17,11 +17,11 @@ bool noteValide(int? note) => note != null && note >= noteMinimale && note <= no
 /// « 4,5 » : une decimale, virgule francaise.
 String formaterDecimal(double valeur) => valeur.toStringAsFixed(1).replaceAll('.', ',');
 
-/// « 4,5 / 5 (12 avis) » ; « Aucun avis » tant que la moyenne est inconnue ou qu'aucun
-/// avis n'est publie (« avis » est invariable).
+/// « 4,5 / 5 (12 avis) » ; « Aucun avis pour le moment » (comme le site) tant que la moyenne
+/// est inconnue ou qu'aucun avis n'est publie (« avis » est invariable).
 String formaterMoyenne(SyntheseAvis synthese) {
   final moyenne = synthese.moyenne;
-  if (moyenne == null || synthese.nombre <= 0) return t('Aucun avis', 'لا توجد آراء');
+  if (moyenne == null || synthese.nombre <= 0) return t('Aucun avis pour le moment', 'لا توجد آراء حاليًا');
   return t('${formaterDecimal(moyenne)} / 5 (${synthese.nombre} avis)',
       '${formaterDecimal(moyenne)} / 5 (${synthese.nombre} رأي)');
 }

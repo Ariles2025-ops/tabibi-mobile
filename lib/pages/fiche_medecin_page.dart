@@ -827,11 +827,11 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
     ];
   }
 
-  /// « 4,5 / 5 (12 avis) » (ou « Aucun avis »), precede d'une etoile ; masquee si la
-  /// synthese est indisponible.
+  /// « 4,5 / 5 (12 avis) », precede d'une etoile ; masquee si la synthese est indisponible ou
+  /// sans avis (la section « Avis » dit deja « Aucun avis pour le moment. », une seule fois).
   Widget _ligneMoyenne(BuildContext context) {
     final avis = _avis;
-    if (avis == null) return const SizedBox.shrink();
+    if (avis == null || avis.moyenne == null || avis.nombre <= 0) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
