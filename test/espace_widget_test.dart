@@ -1407,6 +1407,20 @@ void main() {
     expect(find.textContaining('praticiens que vous consultez'), findsOneWidget);
   });
 
+  testWidgets('mon profil : « * Champ obligatoire. » et exemples dans les champs, comme le site', (tester) async {
+    await afficher(tester, MonProfilPage(api: FakeEspaceApi(), auth: SessionTest()));
+    expect(find.text('* Champ obligatoire.'), findsOneWidget);
+    expect(find.text('Ex. Amina Belkacem'), findsOneWidget);
+    expect(find.text('0550 12 34 56'), findsOneWidget);
+  });
+
+  testWidgets('mon profil d\'une pharmacie : « * Champ obligatoire. » et exemple de pharmacie', (tester) async {
+    await afficher(
+        tester, MonProfilPage(api: FakeEspaceApi(roles: const ['PHARMACIE']), auth: SessionTest()));
+    expect(find.text('* Champ obligatoire.'), findsOneWidget);
+    expect(find.text('Ex. Pharmacie El Amel'), findsOneWidget);
+  });
+
   test('estComptePharmacie : role PHARMACIE seulement, comme le site', () {
     expect(estComptePharmacie({'PHARMACIE'}), isTrue);
     expect(estComptePharmacie({'PATIENT', 'PHARMACIE'}), isTrue);

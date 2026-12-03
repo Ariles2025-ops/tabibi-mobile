@@ -336,7 +336,9 @@ class _MonProfilPageState extends State<MonProfilPage> {
             labelText: _pharmacie
                 ? t('Nom de la pharmacie *', 'اسم الصيدلية *')
                 : t('Nom complet *', 'الاسم الكامل *'),
-            hintText: _pharmacie ? t('Ex. Pharmacie El Amel', 'مثال: صيدلية الأمل') : null,
+            hintText: _pharmacie
+                ? t('Ex. Pharmacie El Amel', 'مثال: صيدلية الأمل')
+                : t('Ex. Amina Belkacem', 'مثال: أمينة بلقاسم'),
             counterText: '',
             prefixIcon: const Icon(Icons.person_outline),
           ),
@@ -347,7 +349,7 @@ class _MonProfilPageState extends State<MonProfilPage> {
           keyboardType: TextInputType.phone,
           decoration: InputDecoration(
             labelText: t('Téléphone', 'الهاتف'),
-            hintText: '0550123456',
+            hintText: '0550 12 34 56',
             prefixIcon: const Icon(Icons.phone_outlined),
           ),
         ),
@@ -374,6 +376,9 @@ class _MonProfilPageState extends State<MonProfilPage> {
                 )
               : Text(t('Enregistrer', 'حفظ')),
         ),
+        const SizedBox(height: 8),
+        // Comme le site : rappel de l'astérisque des champs obligatoires.
+        Text(t('* Champ obligatoire.', '* حقل إجباري.'), style: texte.bodySmall),
         if (!_pharmacie) ...[
           const SizedBox(height: 8),
           Text(
