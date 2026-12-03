@@ -422,6 +422,39 @@ void main() {
     expect(find.text('Mon espace'), findsOneWidget);
   });
 
+  testWidgets(
+      "l'accueil ne propose pas aux comptes professionnels les raccourcis réservés aux patients, "
+      'comme « Mon compte » et le site', (tester) async {
+    await afficher(tester, RecherchePage(api: FakeEspaceApi(roles: ['PATIENT']), auth: SessionTest()));
+    expect(find.text('Messagerie'), findsOneWidget);
+    expect(find.text('Mes avis'), findsOneWidget);
+    expect(find.text('Dawini (pharmacies)'), findsOneWidget);
+    expect(find.text("Mes listes d'attente"), findsOneWidget);
+
+    // Médecin : messagerie oui, pages de patient non.
+    await afficher(
+        tester,
+        RecherchePage(
+            key: UniqueKey(), api: FakeEspaceApi(roles: ['MEDECIN']), auth: SessionTest()));
+    expect(find.text('Mon espace'), findsOneWidget);
+    expect(find.text('Messagerie'), findsOneWidget);
+    expect(find.text('Mes avis'), findsNothing);
+    expect(find.text('Dawini (pharmacies)'), findsNothing);
+    expect(find.text("Mes listes d'attente"), findsNothing);
+
+    // Pharmacie : ni messagerie ni pages de patient.
+    await afficher(
+        tester,
+        RecherchePage(
+            key: UniqueKey(), api: FakeEspaceApi(roles: ['PHARMACIE']), auth: SessionTest()));
+    expect(find.text('Mon espace'), findsOneWidget);
+    expect(find.text('Messagerie'), findsNothing);
+    expect(find.text('Mes avis'), findsNothing);
+    expect(find.text('Dawini (pharmacies)'), findsNothing);
+    expect(find.text("Mes listes d'attente"), findsNothing);
+    expect(find.text('Vérifier une ordonnance'), findsOneWidget);
+  });
+
   testWidgets('mon espace propose les entrees selon les roles', (tester) async {
     await afficher(tester,
         MonEspacePage(api: FakeEspaceApi(roles: ['MEDECIN', 'PHARMACIE']), auth: SessionTest()));
