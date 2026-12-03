@@ -240,6 +240,7 @@ class _DawiniPageState extends State<DawiniPage> {
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: t('Médicament recherché *', 'الدواء المطلوب *'),
+                hintText: exempleMedicamentDawini,
                 prefixIcon: const Icon(Icons.medication_outlined),
               ),
             ),
@@ -256,6 +257,7 @@ class _DawiniPageState extends State<DawiniPage> {
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
                 labelText: t('Commune', 'البلدية'),
+                hintText: exempleCommuneDawini,
                 prefixIcon: const Icon(Icons.place_outlined),
               ),
             ),
@@ -266,10 +268,14 @@ class _DawiniPageState extends State<DawiniPage> {
               decoration: InputDecoration(
                 labelText: t('Précision (dosage, forme, urgence)',
                     'تفاصيل (الجرعة، الشكل، الاستعجال)'),
+                hintText: exemplePrecisionDawini,
                 prefixIcon: const Icon(Icons.notes_outlined),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            Text(champsObligatoiresDawini,
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
             FilledButton(
               onPressed: _envoi ? null : _publier,
               child: _envoi
