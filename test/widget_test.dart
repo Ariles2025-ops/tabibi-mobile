@@ -221,8 +221,9 @@ class FakeApiService extends ApiService {
   /// Trois rendez-vous : honore sans avis, confirme (annulable), honore deja evalue.
   @override
   Future<List<Map<String, dynamic>>> mesRendezVous(String token) async => [
+        // Date lointaine : le rendez-vous doit rester « à venir » quelle que soit l'heure du test.
         _rendezVous(rdvHonore, 'HONORE', '2026-09-01T09:00:00'),
-        _rendezVous(rdvConfirme, 'CONFIRME', '2026-12-03T09:00:00'),
+        _rendezVous(rdvConfirme, 'CONFIRME', '2099-12-03T09:00:00'),
         _rendezVous(rdvEvalue, 'HONORE', '2026-08-10T14:30:00'),
       ];
 
