@@ -1575,7 +1575,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Aucun avis'), findsOneWidget);
+    // Une seule mention (section « Avis »), pas de pastille doublon dans l'en-tête.
+    expect(find.textContaining('Aucun avis'), findsOneWidget);
     expect(find.text('Aucun avis pour le moment.'), findsOneWidget);
     expect(find.textContaining('/ 5'), findsNothing);
   });
