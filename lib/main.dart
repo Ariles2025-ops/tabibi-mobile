@@ -622,7 +622,7 @@ class _RecherchePageState extends State<RecherchePage> {
                                 items: [
                                   DropdownMenuItem<String>(
                                       value: null,
-                                      child: Text(t('Toutes', 'الكل'))),
+                                      child: Text(t('Toutes les spécialités', 'جميع التخصصات'))),
                                   for (final sp in specialites)
                                     DropdownMenuItem(
                                         value: sp.slug,
@@ -646,7 +646,7 @@ class _RecherchePageState extends State<RecherchePage> {
                                 items: [
                                   DropdownMenuItem<String>(
                                       value: null,
-                                      child: Text(t('Toutes', 'الكل'))),
+                                      child: Text(t('Toutes les wilayas', 'كل الولايات'))),
                                   for (final w in wilayas)
                                     DropdownMenuItem(
                                         value: w.code,
@@ -673,7 +673,7 @@ class _RecherchePageState extends State<RecherchePage> {
                               items: [
                                 DropdownMenuItem<String>(
                                     value: null,
-                                    child: Text(t('Toutes', 'الكل'))),
+                                    child: Text(t('Toutes les communes', 'جميع البلديات'))),
                                 for (final c in _communes)
                                   DropdownMenuItem(
                                       value: c,
