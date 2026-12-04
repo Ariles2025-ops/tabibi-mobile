@@ -697,6 +697,15 @@ class _RecherchePageState extends State<RecherchePage> {
                           ),
                         ]),
                       ),
+                      const SizedBox(height: 10),
+                      Text(
+                        messagePaiementCabinet(),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: clair.withValues(alpha: 0.85),
+                            fontSize: 12.5,
+                            height: 1.4),
+                      ),
                     ]),
               ),
             ],
