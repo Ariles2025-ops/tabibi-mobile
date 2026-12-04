@@ -70,6 +70,14 @@ void main() {
     expect(messageAucunMedecin(), 'لم نعثر على أي طبيب. جرّب اسمًا آخر أو ولاية أخرى.');
   });
 
+  test('« Voir plus » et mention de paiement : mêmes phrases que le site (FR et AR)', () {
+    expect(messageAfficherPlus(), 'Voir plus de médecins');
+    expect(messagePaiementCabinet(), 'Paiement au cabinet — espèces ou carte Chifa. Aucun prépaiement en ligne.');
+    Langue.courante.value = Langue.arabe;
+    expect(messageAfficherPlus(), 'عرض المزيد من الأطباء');
+    expect(messagePaiementCabinet(), 'الدفع في العيادة — نقدًا أو ببطاقة الشفاء. لا دفع مسبق عبر الإنترنت.');
+  });
+
   test('échec de la page suivante de résultats : même phrase que le site (FR et AR)', () {
     expect(messageEchecSuiteMedecins(), 'Impossible de charger la suite. Réessayez.');
     Langue.courante.value = Langue.arabe;
