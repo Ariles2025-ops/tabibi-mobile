@@ -218,6 +218,16 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
               style: texte.bodySmall,
             ),
             ],
+            // Annulée ou délivrée : plus rien à présenter, mais l'authenticité reste vérifiable (comme le site).
+            if (!aPresenter) ...[
+              const SizedBox(height: 4),
+              Text(
+                t('Authenticité vérifiable sur Ndawik, page « Vérifier une ordonnance ».',
+                    'يمكن التحقق من صحتها على نداويك، صفحة « التحقق من وصفة ».'),
+                key: const ValueKey('authenticite-verifiable'),
+                style: texte.bodySmall,
+              ),
+            ],
           ],
         ),
       ),
