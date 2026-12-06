@@ -213,7 +213,7 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
             const SizedBox(height: 4),
             Text(
               t('À présenter en pharmacie ; vérifiable sans compte via « Vérifier une ordonnance ».',
-                  'يُقدَّم في الصيدلية؛ ويمكن التحقق منه دون حساب عبر « التحقق من وصفة ».'),
+                  'يُقدَّم في الصيدلية؛ ويمكن التحقق منه دون حساب عبر « التحقق من وصفة طبية ».'),
               key: const ValueKey('a-presenter-pharmacie'),
               style: texte.bodySmall,
             ),
@@ -223,7 +223,7 @@ class _DetailOrdonnancePageState extends State<DetailOrdonnancePage> {
               const SizedBox(height: 4),
               Text(
                 t('Authenticité vérifiable sur Ndawik, page « Vérifier une ordonnance ».',
-                    'يمكن التحقق من صحتها على نداويك، صفحة « التحقق من وصفة ».'),
+                    'يمكن التحقق من صحتها على نداويك، صفحة « التحقق من وصفة طبية ».'),
                 key: const ValueKey('authenticite-verifiable'),
                 style: texte.bodySmall,
               ),
