@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tabibi_mobile/i18n/langue.dart';
+import 'package:tabibi_mobile/pages/fiche_medecin_page.dart';
 import 'package:tabibi_mobile/services/api_service.dart';
 import 'package:tabibi_mobile/utils/avis.dart';
 import 'package:tabibi_mobile/utils/espace_pro.dart';
@@ -9,6 +10,12 @@ import 'package:tabibi_mobile/utils/profil.dart';
 
 void main() {
   tearDown(() => Langue.courante.value = Langue.francais);
+
+  test("liste d'attente : « ce praticien » / « هذا الممارس » comme le site", () {
+    expect(texteInscrit, "Vous êtes inscrit sur la liste d'attente de ce praticien.");
+    Langue.courante.value = Langue.arabe;
+    expect(texteInscrit, 'أنت مسجّل في قائمة انتظار هذا الممارس.');
+  });
 
   test('messagerie : réservée aux patients et médecins, comme le site', () {
     expect(peutUtiliserMessagerie({'PATIENT'}), isTrue);
