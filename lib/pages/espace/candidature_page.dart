@@ -213,6 +213,7 @@ class _CandidaturePageState extends State<CandidaturePage> with AppelsEspace {
       if (sp != null) nomSpecialite(sp),
       if (lieu.isNotEmpty) lieu,
       "${t("N° d'ordre", 'رقم التسجيل')} ${c['numeroOrdre'] ?? ''}",
+      if ((c['telephone']?.toString() ?? '').trim().isNotEmpty) c['telephone'].toString().trim(),
     ].join(' · ');
     final dates = [
       if (depose != null)
