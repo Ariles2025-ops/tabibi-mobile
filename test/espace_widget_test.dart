@@ -1373,6 +1373,22 @@ void main() {
     expect(find.text('Déposer ma candidature'), findsOneWidget);
   });
 
+  testWidgets('ma candidature : le téléphone déposé est rappelé dans la fiche, comme sur le site',
+      (tester) async {
+    final api = FakeEspaceApi()
+      ..candidature = {
+        'nomComplet': 'Dr Amina Belkacem',
+        'specialiteSlug': 'cardiologue',
+        'wilayaCode': '16',
+        'numeroOrdre': '12345',
+        'telephone': '0555 12 34 56',
+        'statut': 'EN_ATTENTE',
+        'deposeeLe': '2026-11-10T09:00:00Z',
+      };
+    await afficher(tester, CandidaturePage(api: api, auth: SessionTest()));
+    expect(find.textContaining("N° d'ordre 12345 · 0555 12 34 56"), findsOneWidget);
+  });
+
   testWidgets('ma candidature : validée mais suspendue, message de suspension au lieu de la validation',
       (tester) async {
     final api = FakeEspaceApi()
