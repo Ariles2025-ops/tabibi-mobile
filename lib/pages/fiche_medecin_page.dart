@@ -96,8 +96,8 @@ String messageRendezVousConfirme(Object? debut) {
 
 /// Etat affiche a la place du bouton une fois le patient inscrit.
 String get texteInscrit => t(
-    "Vous êtes inscrit sur la liste d'attente de ce médecin.",
-    'أنت مسجل في قائمة انتظار هذا الطبيب.');
+    "Vous êtes inscrit sur la liste d'attente de ce praticien.",
+    'أنت مسجّل في قائمة انتظار هذا الممارس.');
 
 /// Fiche d'un praticien : informations, moyenne des avis, ouverture d'une conversation,
 /// creneaux reservables, inscription sur la liste d'attente et derniers avis anonymes.
