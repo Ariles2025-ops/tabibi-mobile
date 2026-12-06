@@ -1058,6 +1058,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Annulée par le médecin : Erreur de dose'), findsOneWidget);
     expect(find.byKey(const ValueKey('a-presenter-pharmacie')), findsNothing);
+    // Comme le site : l'authenticité reste vérifiable (et seulement alors).
+    expect(find.byKey(const ValueKey('authenticite-verifiable')), findsOneWidget);
 
     await tester.pumpWidget(MaterialApp(
       home: DetailOrdonnancePage(
@@ -1069,6 +1071,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('a-presenter-pharmacie')), findsOneWidget);
+    expect(find.byKey(const ValueKey('authenticite-verifiable')), findsNothing);
   });
 
   testWidgets("la verification publique distingue un code authentique d'un code inconnu",
