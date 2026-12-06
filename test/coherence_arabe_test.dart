@@ -82,4 +82,10 @@ void main() {
     expect(_lire('lib/pages/compte_page.dart'), contains("'Vérifier une ordonnance', 'التحقق من وصفة طبية'"));
     expect(_lire('lib/main.dart'), contains("'Vérifier une ordonnance', 'التحقق من وصفة طبية'"));
   });
+
+  test('l\'ordonnance cite la page « Vérifier une ordonnance » sous son vrai titre arabe', () {
+    final detail = _lire('lib/pages/detail_ordonnance_page.dart');
+    expect(detail, contains('« التحقق من وصفة طبية »'));
+    expect(detail.contains('« التحقق من وصفة ».'), isFalse);
+  });
 }
