@@ -946,24 +946,28 @@ class _CommentCaMarche extends StatelessWidget {
       decoration: BoxDecoration(
           color: Charte.pastille, borderRadius: BorderRadius.circular(20)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(t('Comment ça marche ?', 'كيف يعمل؟'),
+        Text(t('Comment prendre RDV en ligne ?', 'كيف تحجز موعدًا عبر الإنترنت؟'),
             style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: Charte.vertFonce)),
         const SizedBox(height: 16),
+        // Memes trois etapes et memes phrases que « Comment prendre RDV en ligne ? » de l'accueil du site.
         etape(
             '1',
-            t('Cherchez', 'ابحث'),
-            t('Un médecin par nom, spécialité ou wilaya.',
-                'عن طبيب بالاسم أو التخصص أو الولاية.')),
+            t('Recherchez', 'ابحث'),
+            t('Filtrez par nom, ville ou spécialité.',
+                'صفِّ النتائج حسب الاسم أو المدينة أو التخصص.')),
         etape(
             '2',
-            t('Choisissez un créneau', 'اختر موعدًا'),
-            t('Les disponibilités réelles du cabinet.',
-                'المواعيد المتاحة فعلًا في العيادة.')),
-        etape('3', t('Recevez la confirmation', 'استلم التأكيد'),
-            t('Et un rappel avant votre rendez-vous.', 'وتذكيرًا قبل موعدك.')),
+            t('Réservez', 'احجز'),
+            t('Choisissez un créneau et confirmez votre RDV en ligne.',
+                'اختر موعدًا متاحًا وأكّد حجزك عبر الإنترنت.')),
+        etape(
+            '3',
+            t('Consultez', 'استشر'),
+            t('Confirmation immédiate : retrouvez votre rendez-vous dans votre espace Ndawik et rencontrez votre médecin.',
+                'تأكيد فوري: تجد موعدك في فضائك على نداويك وتلتقي بطبيبك.')),
       ]),
     );
   }
