@@ -47,6 +47,13 @@ void main() {
     expect(public.deposeLe, isNull);
   });
 
+  test('Avis.fromJson lit signale : vrai seulement si l API renvoie true', () {
+    expect(Avis.fromJson({'id': 'a', 'signale': true}).signale, isTrue);
+    expect(Avis.fromJson({'id': 'a', 'signale': false}).signale, isFalse);
+    expect(Avis.fromJson({'id': 'a'}).signale, isFalse);
+    expect(Avis.fromJson({'id': 'a', 'signale': 'true'}).signale, isFalse);
+  });
+
   test('SyntheseAvis.fromJson lit la moyenne, le nombre et les derniers avis', () {
     final s = SyntheseAvis.fromJson({
       'moyenne': 4.5,

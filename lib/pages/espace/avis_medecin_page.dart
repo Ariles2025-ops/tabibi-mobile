@@ -113,7 +113,7 @@ class _AvisMedecinPageState extends State<AvisMedecinPage> with AppelsEspace {
                   leading: const Icon(Icons.star, color: Color(0xFFD4A437)),
                   title: Text('${formaterNote(a.note)} · ${dateAvis(a)}'),
                   subtitle: a.commentaire == null ? null : Text(a.commentaire!),
-                  trailing: _signales.contains(a.id)
+                  trailing: a.signale || _signales.contains(a.id)
                       ? Text(libelleStatutAvis('SIGNALE'))
                       : TextButton(
                           onPressed: () => _signaler(a),
