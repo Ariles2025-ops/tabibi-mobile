@@ -18,6 +18,10 @@ import '../widgets/vue_erreur.dart';
 /// Message affiche quand le nom complet est vide (seul champ obligatoire).
 String get messageNomRequis => t('Indiquez votre nom complet.', 'أدخل اسمك الكامل.');
 
+/// Message affiche quand le telephone d'une pharmacie est vide (mêmes mots que le site).
+String get messageTelephonePharmacieRequis =>
+    t('Indiquez le téléphone de votre pharmacie.', 'أدخل رقم هاتف صيدليتك.');
+
 /// Longueurs minimale et maximale du nom complet acceptees par l'API.
 const int longueurMinNom = 2;
 const int longueurMaxNom = 120;
@@ -178,6 +182,10 @@ class _MonProfilPageState extends State<MonProfilPage> {
     }
     if (nomComplet.length < longueurMinNom) {
       _message(messageNomTropCourt);
+      return;
+    }
+    if (_pharmacie && _telephone.text.trim().isEmpty) {
+      _message(messageTelephonePharmacieRequis);
       return;
     }
     if (!telephoneValide(_telephone.text)) {
@@ -348,7 +356,7 @@ class _MonProfilPageState extends State<MonProfilPage> {
           controller: _telephone,
           keyboardType: TextInputType.phone,
           decoration: InputDecoration(
-            labelText: t('Téléphone', 'الهاتف'),
+            labelText: _pharmacie ? t('Téléphone *', 'الهاتف *') : t('Téléphone', 'الهاتف'),
             hintText: '0550 12 34 56',
             prefixIcon: const Icon(Icons.phone_outlined),
           ),
