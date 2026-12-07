@@ -129,17 +129,38 @@ class VueVide extends StatelessWidget {
       );
 }
 
-/// Noms des praticiens (annuaire public), resolus une fois ; un echec laisse l'identifiant abrege.
-Future<Map<String, String>> nomsMedecins(ApiService api, Iterable<String> ids) async {
-  final noms = <String, String>{};
+/// Fiches publiques des praticiens (annuaire), lues une fois par identifiant ; un echec laisse
+/// l'identifiant sans fiche (le nom retombe alors sur l'identifiant abrege).
+Future<Map<String, Map<String, dynamic>>> fichesMedecins(ApiService api, Iterable<String> ids) async {
+  final fiches = <String, Map<String, dynamic>>{};
   for (final id in ids.toSet()) {
     if (id.isEmpty) continue;
     try {
-      final Object? nom = (await api.medecin(id))['nomComplet'];
-      if (nom is String && nom.isNotEmpty) noms[id] = nom;
+      fiches[id] = await api.medecin(id);
     } on Exception {
-      // Nom indisponible.
+      // Fiche indisponible.
     }
   }
-  return noms;
+  return fiches;
+}
+
+/// Noms des praticiens (annuaire public), resolus une fois ; un echec laisse l'identifiant abrege.
+Future<Map<String, String>> nomsMedecins(ApiService api, Iterable<String> ids) async =>
+    nomsDepuisFiches(await fichesMedecins(api, ids));
+
+/// Nom complet de chaque fiche qui en porte un.
+Map<String, String> nomsDepuisFiches(Map<String, Map<String, dynamic>> fiches) => {
+      for (final e in fiches.entries)
+        if (e.value['nomComplet'] case final String nom when nom.isNotEmpty) e.key: nom,
+    };
+
+/// « Cardiologue · Alger » : specialite puis ville (a defaut la wilaya), comme sous le nom du
+/// medecin dans les invitations du site ; chaine vide si la fiche ne porte ni l'une ni l'autre.
+String detailMedecin(Map<String, dynamic>? fiche) {
+  if (fiche == null) return '';
+  String texte(Object? v) => v is String ? v.trim() : '';
+  final ville = texte(fiche['ville']);
+  return [texte(fiche['specialiteFr']), ville.isNotEmpty ? ville : texte(fiche['wilayaFr'])]
+      .where((p) => p.isNotEmpty)
+      .join(' · ');
 }
