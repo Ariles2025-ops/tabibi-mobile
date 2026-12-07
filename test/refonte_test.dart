@@ -50,6 +50,38 @@ void main() {
   });
 
   testWidgets(
+      "l'accueil explique « Comment prendre RDV en ligne ? » en trois étapes, comme le site (FR et AR)",
+      (tester) async {
+    await afficher(tester, CoqueApp(api: FakeEspaceApi(), auth: SessionTest()));
+    for (final texte in [
+      'Comment prendre RDV en ligne ?',
+      'Recherchez',
+      'Réservez',
+      'Consultez',
+      'Filtrez par nom, ville ou spécialité.',
+      'Choisissez un créneau et confirmez votre RDV en ligne.',
+      'Confirmation immédiate : retrouvez votre rendez-vous dans votre espace Ndawik et rencontrez votre médecin.',
+    ]) {
+      expect(find.text(texte, skipOffstage: false), findsOneWidget, reason: texte);
+    }
+    expect(find.text('Comment ça marche ?', skipOffstage: false), findsNothing);
+
+    // Hors de TabibiApp, rien n'ecoute la langue : on reaffiche l'ecran en arabe.
+    Langue.courante.value = Langue.arabe;
+    await tester.pumpWidget(const SizedBox());
+    await afficher(tester, CoqueApp(api: FakeEspaceApi(), auth: SessionTest()));
+    for (final texte in [
+      'كيف تحجز موعدًا عبر الإنترنت؟',
+      'ابحث',
+      'احجز',
+      'استشر',
+      'تأكيد فوري: تجد موعدك في فضائك على نداويك وتلتقي بطبيبك.',
+    ]) {
+      expect(find.text(texte, skipOffstage: false), findsOneWidget, reason: texte);
+    }
+  });
+
+  testWidgets(
       'compte pro sans role patient : Rendez-vous et Ordonnances renvoient vers Mon espace',
       (tester) async {
     await afficher(tester,
