@@ -75,4 +75,17 @@ void main() {
     expect(avis, contains('Vous pouvez noter un rendez-vous honoré depuis'));
     expect(avis, contains('يمكنك تقييم موعد تم حضوره من'));
   });
+
+  test('« Vérifier une ordonnance » a le même titre arabe partout, comme le site', () {
+    expect(_lire('lib/pages/verifier_ordonnance_page.dart'),
+        contains("'Vérifier une ordonnance', 'التحقق من وصفة طبية'"));
+    expect(_lire('lib/pages/compte_page.dart'), contains("'Vérifier une ordonnance', 'التحقق من وصفة طبية'"));
+    expect(_lire('lib/main.dart'), contains("'Vérifier une ordonnance', 'التحقق من وصفة طبية'"));
+  });
+
+  test('l\'ordonnance cite la page « Vérifier une ordonnance » sous son vrai titre arabe', () {
+    final detail = _lire('lib/pages/detail_ordonnance_page.dart');
+    expect(detail, contains('« التحقق من وصفة طبية »'));
+    expect(detail.contains('« التحقق من وصفة ».'), isFalse);
+  });
 }

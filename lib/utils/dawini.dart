@@ -94,3 +94,11 @@ List<Map<String, dynamic>> trierBesoinsBrutsParPublication(List<Map<String, dyna
   });
   return copie;
 }
+
+/// Exemples affichés dans les champs de « Demander un médicament », identiques à ceux du site.
+String get exempleMedicamentDawini => t('Ex. Amoxicilline 1 g', 'مثال: أموكسيسيلين 1 غ');
+String get exempleCommuneDawini => t('Ex. Bab Ezzouar', 'مثال: باب الزوار');
+String get exemplePrecisionDawini => t('Ex. Boîte de 14 comprimés', 'مثال: علبة من 14 قرصًا');
+
+/// Mention sous le formulaire de demande, comme le site.
+String get champsObligatoiresDawini => t('* Champs obligatoires.', '* حقول إلزامية.');

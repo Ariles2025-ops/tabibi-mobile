@@ -36,6 +36,13 @@ String messageEchecReservation(ApiException e) => switch (e.statusCode) {
       _ => e.message,
     };
 
+/// Message d'un echec de chargement de la fiche, comme le site : un 404 (praticien retire ou
+/// ancien lien) dit « Praticien introuvable. » ; tout autre echec garde son message habituel.
+String messageEchecChargementFiche(Object erreur) =>
+    erreur is ApiException && erreur.introuvable
+        ? t('Praticien introuvable.', 'الممارس غير موجود.')
+        : messageErreur(erreur);
+
 /// Message d'un echec d'inscription a la liste d'attente, comme le site : 403 = compte non
 /// patient, 404 = praticien introuvable ; tout autre statut garde le message de l'API.
 String messageEchecInscription(ApiException e) => switch (e.statusCode) {
@@ -89,8 +96,8 @@ String messageRendezVousConfirme(Object? debut) {
 
 /// Etat affiche a la place du bouton une fois le patient inscrit.
 String get texteInscrit => t(
-    "Vous êtes inscrit sur la liste d'attente de ce médecin.",
-    'أنت مسجل في قائمة انتظار هذا الطبيب.');
+    "Vous êtes inscrit sur la liste d'attente de ce praticien.",
+    'أنت مسجّل في قائمة انتظار هذا الممارس.');
 
 /// Fiche d'un praticien : informations, moyenne des avis, ouverture d'une conversation,
 /// creneaux reservables, inscription sur la liste d'attente et derniers avis anonymes.
@@ -195,7 +202,7 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
         _avis = avis;
       });
     } on Exception catch (e) {
-      if (mounted) setState(() => _erreur = messageErreur(e));
+      if (mounted) setState(() => _erreur = messageEchecChargementFiche(e));
     } finally {
       if (mounted) setState(() => _charge = false);
     }
@@ -481,7 +488,7 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
     final medecin = _medecin;
     if (erreur != null || medecin == null) {
       return VueErreur(
-          message: erreur ?? t('Médecin introuvable', 'الطبيب غير موجود'),
+          message: erreur ?? t('Praticien introuvable.', 'الممارس غير موجود.'),
           onReessayer: _charger);
     }
     final texte = Theme.of(context).textTheme;
@@ -820,11 +827,11 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
     ];
   }
 
-  /// « 4,5 / 5 (12 avis) » (ou « Aucun avis »), precede d'une etoile ; masquee si la
-  /// synthese est indisponible.
+  /// « 4,5 / 5 (12 avis) », precede d'une etoile ; masquee si la synthese est indisponible ou
+  /// sans avis (la section « Avis » dit deja « Aucun avis pour le moment. », une seule fois).
   Widget _ligneMoyenne(BuildContext context) {
     final avis = _avis;
-    if (avis == null) return const SizedBox.shrink();
+    if (avis == null || avis.moyenne == null || avis.nombre <= 0) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(

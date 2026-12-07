@@ -12,6 +12,7 @@ import '../../utils/identifiants.dart';
 import '../../utils/libelles.dart';
 import '../../utils/ordonnances.dart';
 import '../../widgets/champ_wilaya.dart';
+import '../mon_profil_page.dart';
 import 'outils_espace.dart';
 
 /// Besoins Dawini ouverts d'une wilaya (par defaut celle du profil de la pharmacie) ; « Répondre »
@@ -33,6 +34,12 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
   String _nomPharmacie = '';
   List<Map<String, dynamic>> _besoins = [];
 
+  /// Profil jamais renseigne (404), comme sur le site : invitation a le remplir.
+  bool _profilManquant = false;
+
+  /// Lecture du profil en echec (reseau, serveur) : message et « Réessayer », comme sur le site.
+  bool _profilEnErreur = false;
+
   @override
   void initState() {
     super.initState();
@@ -41,16 +48,72 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
 
   /// Wilaya du profil, puis besoins.
   Future<void> _initialiser() async {
+    var manquant = false;
+    var enErreur = false;
     try {
       final profil = await widget.api.monProfil(auth.accessToken ?? '');
-      _wilaya = wilayaParCode(profil['wilayaCode'] as String?)?.code;
+      _wilaya = wilayaParCode(profil['wilayaCode'] as String?)?.code ?? _wilaya;
       _nomPharmacie = '${profil['nomComplet'] ?? ''}'.trim();
+      manquant = _nomPharmacie.isEmpty;
+    } on ApiException catch (e) {
+      // Profil absent (404) : la pharmacie le renseigne ; autre echec : « Réessayer ».
+      if (e.introuvable) {
+        manquant = true;
+      } else {
+        enErreur = true;
+      }
     } on Exception {
-      // Profil absent : la pharmacie choisit sa wilaya.
+      enErreur = true;
     }
     if (!mounted) return;
-    setState(() {});
+    setState(() {
+      _profilManquant = manquant;
+      _profilEnErreur = enErreur;
+    });
     await recharger();
+  }
+
+  /// « Mon profil » puis relecture : le nom et la wilaya saisis servent aussitot aux reponses.
+  Future<void> _ouvrirProfil() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => MonProfilPage(api: widget.api, auth: auth)));
+    if (mounted) await _initialiser();
+  }
+
+  /// Bandeau du profil de la pharmacie : manquant (invitation a le renseigner) ou illisible
+  /// (« Réessayer »), avec les memes phrases que le site ; rien si le profil est charge.
+  Widget _bandeauProfil() {
+    if (!_profilManquant && !_profilEnErreur) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+              _profilEnErreur
+                  ? t("Impossible de charger le profil de votre pharmacie : vous ne pourrez pas répondre aux demandes tant qu'il n'est pas chargé.",
+                      'تعذّر تحميل ملف صيدليتك: لن تتمكّن من الرد على الطلبات ما لم يُحمَّل.')
+                  : t('Renseignez le nom et la wilaya de votre pharmacie',
+                      'أدخل اسم صيدليتك وولايتها'),
+              style: _profilEnErreur
+                  ? theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)
+                  : theme.textTheme.titleSmall),
+          if (_profilManquant) ...[
+            const SizedBox(height: 4),
+            Text(t('Ils seront utilisés pour vos réponses et pour afficher directement les demandes de votre wilaya.',
+                'سيُستعملان في ردودك ولعرض طلبات ولايتك مباشرةً.')),
+          ],
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _profilEnErreur
+                ? OutlinedButton(onPressed: _initialiser, child: Text(t('Réessayer', 'إعادة المحاولة')))
+                : FilledButton(onPressed: _ouvrirProfil, child: Text(t('Mon profil', 'ملفي الشخصي'))),
+          ),
+        ]),
+      ),
+    );
   }
 
   /// 403 au chargement : page reservee aux pharmacies ; refus d'une reponse : messages du site.
@@ -76,8 +139,11 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
   Future<void> _repondre(Map<String, dynamic> besoin) async {
     // Comme le site : la reponse porte le nom de la pharmacie, pris dans son profil.
     if (_nomPharmacie.isEmpty) {
-      message(t("Renseignez d'abord le nom de votre pharmacie dans « Mon profil ».",
-          'أدخل أولًا اسم صيدليتك في «ملفي الشخصي».'));
+      message(_profilEnErreur
+          ? t("Le profil de votre pharmacie n'est pas chargé : utilisez « Réessayer » ci-dessus.",
+              'ملف صيدليتك غير محمَّل: استعمل «إعادة المحاولة» أعلاه.')
+          : t("Renseignez d'abord le nom de votre pharmacie dans « Mon profil ».",
+              'أدخل أولًا اسم صيدليتك في «ملفي الشخصي».'));
       return;
     }
     final reponse = await showDialog<_Reponse>(
@@ -110,6 +176,7 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _bandeauProfil(),
             ChampWilaya(
               valeur: _wilaya,
               obligatoire: true,

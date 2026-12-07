@@ -221,8 +221,9 @@ class FakeApiService extends ApiService {
   /// Trois rendez-vous : honore sans avis, confirme (annulable), honore deja evalue.
   @override
   Future<List<Map<String, dynamic>>> mesRendezVous(String token) async => [
+        // Date lointaine : le rendez-vous doit rester « à venir » quelle que soit l'heure du test.
         _rendezVous(rdvHonore, 'HONORE', '2026-09-01T09:00:00'),
-        _rendezVous(rdvConfirme, 'CONFIRME', '2026-12-03T09:00:00'),
+        _rendezVous(rdvConfirme, 'CONFIRME', '2099-12-03T09:00:00'),
         _rendezVous(rdvEvalue, 'HONORE', '2026-08-10T14:30:00'),
       ];
 
@@ -1057,6 +1058,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Annulée par le médecin : Erreur de dose'), findsOneWidget);
     expect(find.byKey(const ValueKey('a-presenter-pharmacie')), findsNothing);
+    // Comme le site : l'authenticité reste vérifiable (et seulement alors).
+    expect(find.byKey(const ValueKey('authenticite-verifiable')), findsOneWidget);
 
     await tester.pumpWidget(MaterialApp(
       home: DetailOrdonnancePage(
@@ -1068,6 +1071,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('a-presenter-pharmacie')), findsOneWidget);
+    expect(find.byKey(const ValueKey('authenticite-verifiable')), findsNothing);
   });
 
   testWidgets("la verification publique distingue un code authentique d'un code inconnu",
@@ -1575,7 +1579,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Aucun avis'), findsOneWidget);
+    // Une seule mention (section « Avis »), pas de pastille doublon dans l'en-tête.
+    expect(find.textContaining('Aucun avis'), findsOneWidget);
     expect(find.text('Aucun avis pour le moment.'), findsOneWidget);
     expect(find.textContaining('/ 5'), findsNothing);
   });

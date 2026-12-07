@@ -622,7 +622,7 @@ class _RecherchePageState extends State<RecherchePage> {
                                 items: [
                                   DropdownMenuItem<String>(
                                       value: null,
-                                      child: Text(t('Toutes', 'الكل'))),
+                                      child: Text(t('Toutes les spécialités', 'جميع التخصصات'))),
                                   for (final sp in specialites)
                                     DropdownMenuItem(
                                         value: sp.slug,
@@ -646,7 +646,7 @@ class _RecherchePageState extends State<RecherchePage> {
                                 items: [
                                   DropdownMenuItem<String>(
                                       value: null,
-                                      child: Text(t('Toutes', 'الكل'))),
+                                      child: Text(t('Toutes les wilayas', 'كل الولايات'))),
                                   for (final w in wilayas)
                                     DropdownMenuItem(
                                         value: w.code,
@@ -673,7 +673,7 @@ class _RecherchePageState extends State<RecherchePage> {
                               items: [
                                 DropdownMenuItem<String>(
                                     value: null,
-                                    child: Text(t('Toutes', 'الكل'))),
+                                    child: Text(t('Toutes les communes', 'جميع البلديات'))),
                                 for (final c in _communes)
                                   DropdownMenuItem(
                                       value: c,
@@ -696,6 +696,15 @@ class _RecherchePageState extends State<RecherchePage> {
                             ),
                           ),
                         ]),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        messagePaiementCabinet(),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: clair.withValues(alpha: 0.85),
+                            fontSize: 12.5,
+                            height: 1.4),
                       ),
                     ]),
               ),
@@ -792,15 +801,21 @@ class _RecherchePageState extends State<RecherchePage> {
                 : t('Téléconsultation · Bientôt', 'الاستشارة عن بُعد · قريبًا'),
             visioActive ? _ouvrirTeleconsultations : null,
           ),
-          puce(Icons.chat_bubble_outline, t('Messagerie', 'الرسائل'),
-              _ouvrirMessagerie),
-          puce(Icons.star_outline, t('Mes avis', 'آرائي'), _ouvrirMesAvis),
-          puce(Icons.local_pharmacy_outlined,
-              t('Dawini (pharmacies)', 'داويني (الصيدليات)'), _ouvrirDawini),
-          puce(
-              Icons.hourglass_top_outlined,
-              t("Mes listes d'attente", 'قوائم الانتظار'),
-              _ouvrirListesAttente),
+          // Comme « Mon compte » et le site : la messagerie est reservee aux patients et medecins ;
+          // « Mes avis », « Dawini » et « Mes listes d'attente » sont des pages de patient (un compte
+          // professionnel y recevrait « Cette page est reservee aux patients »).
+          if (peutUtiliserMessagerie(_roles))
+            puce(Icons.chat_bubble_outline, t('Messagerie', 'الرسائل'),
+                _ouvrirMessagerie),
+          if (!comptePro(_roles)) ...[
+            puce(Icons.star_outline, t('Mes avis', 'آرائي'), _ouvrirMesAvis),
+            puce(Icons.local_pharmacy_outlined,
+                t('Dawini (pharmacies)', 'داويني (الصيدليات)'), _ouvrirDawini),
+            puce(
+                Icons.hourglass_top_outlined,
+                t("Mes listes d'attente", 'قوائم الانتظار'),
+                _ouvrirListesAttente),
+          ],
           puce(Icons.badge_outlined, t('Mon profil', 'ملفي الشخصي'),
               _ouvrirMonProfil),
           puce(

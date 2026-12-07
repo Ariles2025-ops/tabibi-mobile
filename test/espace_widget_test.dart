@@ -50,6 +50,9 @@ class FakeEspaceApi extends ApiService {
   Map<String, dynamic>? resultatVerification;
   bool codeInconnu404 = false;
   bool besoinDejaRepondu = false;
+
+  /// Lecture du profil en echec (serveur indisponible) tant que vrai.
+  bool profilEnPanne = false;
   bool besoinSansNom = false;
 
   @override
@@ -153,6 +156,7 @@ class FakeEspaceApi extends ApiService {
 
   @override
   Future<Map<String, dynamic>> monProfil(String token) async {
+    if (profilEnPanne) throw const ApiException(503, 'Service indisponible.');
     if (wilayaProfil == null) throw const ApiException(404, 'Profil non renseigné.');
     return {'nomComplet': 'Karim Haddad', 'wilayaCode': wilayaProfil, 'langue': 'fr'};
   }
@@ -416,6 +420,39 @@ void main() {
         RecherchePage(
             key: UniqueKey(), api: FakeEspaceApi(roles: ['MEDECIN']), auth: SessionTest()));
     expect(find.text('Mon espace'), findsOneWidget);
+  });
+
+  testWidgets(
+      "l'accueil ne propose pas aux comptes professionnels les raccourcis réservés aux patients, "
+      'comme « Mon compte » et le site', (tester) async {
+    await afficher(tester, RecherchePage(api: FakeEspaceApi(roles: ['PATIENT']), auth: SessionTest()));
+    expect(find.text('Messagerie'), findsOneWidget);
+    expect(find.text('Mes avis'), findsOneWidget);
+    expect(find.text('Dawini (pharmacies)'), findsOneWidget);
+    expect(find.text("Mes listes d'attente"), findsOneWidget);
+
+    // Médecin : messagerie oui, pages de patient non.
+    await afficher(
+        tester,
+        RecherchePage(
+            key: UniqueKey(), api: FakeEspaceApi(roles: ['MEDECIN']), auth: SessionTest()));
+    expect(find.text('Mon espace'), findsOneWidget);
+    expect(find.text('Messagerie'), findsOneWidget);
+    expect(find.text('Mes avis'), findsNothing);
+    expect(find.text('Dawini (pharmacies)'), findsNothing);
+    expect(find.text("Mes listes d'attente"), findsNothing);
+
+    // Pharmacie : ni messagerie ni pages de patient.
+    await afficher(
+        tester,
+        RecherchePage(
+            key: UniqueKey(), api: FakeEspaceApi(roles: ['PHARMACIE']), auth: SessionTest()));
+    expect(find.text('Mon espace'), findsOneWidget);
+    expect(find.text('Messagerie'), findsNothing);
+    expect(find.text('Mes avis'), findsNothing);
+    expect(find.text('Dawini (pharmacies)'), findsNothing);
+    expect(find.text("Mes listes d'attente"), findsNothing);
+    expect(find.text('Vérifier une ordonnance'), findsOneWidget);
   });
 
   testWidgets('mon espace propose les entrees selon les roles', (tester) async {
@@ -1072,6 +1109,33 @@ void main() {
     expect(api.nomsPharmacie, ['Karim Haddad']); // nom du profil, comme le site
   });
 
+  testWidgets('pharmacie sans profil : invitation a le renseigner, comme le site', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE'], wilayaProfil: null);
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    expect(find.text('Renseignez le nom et la wilaya de votre pharmacie'), findsOneWidget);
+    expect(find.text('Mon profil'), findsOneWidget);
+    expect(find.text('Réessayer'), findsNothing);
+  });
+
+  testWidgets('profil de la pharmacie illisible : message et « Réessayer » relit le profil', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE'])..profilEnPanne = true;
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    expect(find.textContaining('Impossible de charger le profil de votre pharmacie'), findsOneWidget);
+    expect(find.text('Renseignez le nom et la wilaya de votre pharmacie'), findsNothing);
+    api.profilEnPanne = false;
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Impossible de charger le profil'), findsNothing);
+    expect(find.text('Ventoline'), findsOneWidget); // wilaya du profil relue
+  });
+
+  testWidgets('pharmacie au profil complet : aucun bandeau de profil', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE']);
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    expect(find.text('Mon profil'), findsNothing);
+    expect(find.text('Réessayer'), findsNothing);
+  });
+
   testWidgets('un besoin sans nom de medicament n\'affiche jamais « null »', (tester) async {
     final api = FakeEspaceApi(roles: ['PHARMACIE'])..besoinSansNom = true;
     await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
@@ -1309,6 +1373,22 @@ void main() {
     expect(find.text('Déposer ma candidature'), findsOneWidget);
   });
 
+  testWidgets('ma candidature : le téléphone déposé est rappelé dans la fiche, comme sur le site',
+      (tester) async {
+    final api = FakeEspaceApi()
+      ..candidature = {
+        'nomComplet': 'Dr Amina Belkacem',
+        'specialiteSlug': 'cardiologue',
+        'wilayaCode': '16',
+        'numeroOrdre': '12345',
+        'telephone': '0555 12 34 56',
+        'statut': 'EN_ATTENTE',
+        'deposeeLe': '2026-11-10T09:00:00Z',
+      };
+    await afficher(tester, CandidaturePage(api: api, auth: SessionTest()));
+    expect(find.textContaining("N° d'ordre 12345 · 0555 12 34 56"), findsOneWidget);
+  });
+
   testWidgets('ma candidature : validée mais suspendue, message de suspension au lieu de la validation',
       (tester) async {
     final api = FakeEspaceApi()
@@ -1374,6 +1454,20 @@ void main() {
     expect(find.text('Nom de la pharmacie *'), findsNothing);
     expect(find.text('Date de naissance'), findsOneWidget);
     expect(find.textContaining('praticiens que vous consultez'), findsOneWidget);
+  });
+
+  testWidgets('mon profil : « * Champ obligatoire. » et exemples dans les champs, comme le site', (tester) async {
+    await afficher(tester, MonProfilPage(api: FakeEspaceApi(), auth: SessionTest()));
+    expect(find.text('* Champ obligatoire.'), findsOneWidget);
+    expect(find.text('Ex. Amina Belkacem'), findsOneWidget);
+    expect(find.text('0550 12 34 56'), findsOneWidget);
+  });
+
+  testWidgets('mon profil d\'une pharmacie : « * Champ obligatoire. » et exemple de pharmacie', (tester) async {
+    await afficher(
+        tester, MonProfilPage(api: FakeEspaceApi(roles: const ['PHARMACIE']), auth: SessionTest()));
+    expect(find.text('* Champ obligatoire.'), findsOneWidget);
+    expect(find.text('Ex. Pharmacie El Amel'), findsOneWidget);
   });
 
   test('estComptePharmacie : role PHARMACIE seulement, comme le site', () {

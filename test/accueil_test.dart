@@ -103,6 +103,23 @@ void main() {
     expect(Directionality.of(tester.element(find.text('اسم الطبيب'))), TextDirection.rtl);
   });
 
+  testWidgets('les filtres vides disent « Toutes les spécialités / wilayas », comme le site (FR)',
+      (tester) async {
+    await afficher(tester);
+    expect(find.text('Toutes les spécialités'), findsWidgets);
+    expect(find.text('Toutes les wilayas'), findsWidgets);
+    expect(find.text('Toutes'), findsNothing);
+  });
+
+  testWidgets('les filtres vides disent « جميع التخصصات / كل الولايات », comme le site (AR)',
+      (tester) async {
+    Langue.courante.value = Langue.arabe;
+    await afficher(tester);
+    expect(find.text('جميع التخصصات'), findsWidgets);
+    expect(find.text('كل الولايات'), findsWidgets);
+    expect(find.text('الكل'), findsNothing);
+  });
+
   testWidgets("une reponse de recherche plus ancienne n'ecrase pas la plus recente",
       (tester) async {
     final api = _ApiLente();

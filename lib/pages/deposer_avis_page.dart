@@ -142,7 +142,9 @@ class _DeposerAvisPageState extends State<DeposerAvisPage> {
             style: texte.bodySmall),
         const SizedBox(height: 8),
         _choixNote(),
-        const SizedBox(height: 24),
+        const SizedBox(height: 8),
+        Text(indicationNote(_note), style: texte.bodySmall),
+        const SizedBox(height: 16),
         TextField(
           controller: _commentaire,
           minLines: 3,

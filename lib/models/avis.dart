@@ -14,6 +14,7 @@ class Avis {
     this.commentaire,
     required this.statut,
     this.deposeLe,
+    this.signale = false,
   });
 
   /// Lecture tolerante d'une carte JSON : un champ absent ou nul devient une chaine vide,
@@ -27,6 +28,7 @@ class Avis {
       commentaire: _texteOuNull(json['commentaire']),
       statut: _texte(json['statut']),
       deposeLe: _date(json['deposeLe']),
+      signale: json['signale'] == true,
     );
   }
 
@@ -45,6 +47,9 @@ class Avis {
 
   /// Date de depot ; null si absente ou illisible.
   final DateTime? deposeLe;
+
+  /// Vrai si l'avis est deja signale a l'equipe (champ `signale` de l'API) ; faux si absent.
+  final bool signale;
 
   /// Vrai si le patient a laisse un commentaire.
   bool get aCommentaire => commentaire != null;

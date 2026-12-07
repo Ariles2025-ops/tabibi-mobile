@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tabibi_mobile/i18n/langue.dart';
 import 'package:tabibi_mobile/models/besoin_medicament.dart';
 import 'package:tabibi_mobile/models/reponse_pharmacie.dart';
 import 'package:tabibi_mobile/utils/dawini.dart';
@@ -203,5 +204,19 @@ void main() {
       detailBesoinPharmacie(BesoinMedicament.fromJson({'wilayaCode': '16'})),
       '16 - Alger · Date inconnue · 0 réponse',
     );
+  });
+
+  test('Formulaire de demande : exemples et mention « Champs obligatoires » comme le site (FR et AR)', () {
+    addTearDown(() => Langue.courante.value = Langue.francais);
+    Langue.courante.value = Langue.francais;
+    expect(exempleMedicamentDawini, 'Ex. Amoxicilline 1 g');
+    expect(exempleCommuneDawini, 'Ex. Bab Ezzouar');
+    expect(exemplePrecisionDawini, 'Ex. Boîte de 14 comprimés');
+    expect(champsObligatoiresDawini, '* Champs obligatoires.');
+    Langue.courante.value = Langue.arabe;
+    expect(exempleMedicamentDawini, 'مثال: أموكسيسيلين 1 غ');
+    expect(exempleCommuneDawini, 'مثال: باب الزوار');
+    expect(exemplePrecisionDawini, 'مثال: علبة من 14 قرصًا');
+    expect(champsObligatoiresDawini, '* حقول إلزامية.');
   });
 }

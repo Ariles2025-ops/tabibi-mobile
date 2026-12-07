@@ -61,8 +61,8 @@ String textePresentationProfil() => t(
 
 /// Presentation de « Mon profil » pour une pharmacie, mots du site.
 String textePresentationProfilPharmacie() => t(
-    'Le nom de votre pharmacie est montré aux patients dans vos réponses ; la wilaya sert à afficher les demandes de votre zone. Seul le nom de la pharmacie est obligatoire.',
-    'يظهر اسم صيدليتك للمرضى في ردودك ؛ وتُستعمل الولاية لعرض الطلبات الواردة من منطقتك. اسم الصيدلية وحده إجباري.');
+    'Le nom de votre pharmacie est montré aux patients dans vos réponses ; la wilaya sert à afficher les demandes de votre zone. Le nom et le téléphone de la pharmacie sont obligatoires.',
+    'يظهر اسم صيدليتك للمرضى في ردودك ؛ وتُستعمل الولاية لعرض الطلبات الواردة من منطقتك. اسم الصيدلية ورقم هاتفها إجباريان.');
 
 /// Vrai pour un compte professionnel sans role PATIENT : « Mes rendez-vous » et
 /// « Mes ordonnances » (reserves au patient) lui renverraient « Accès refusé ».
@@ -101,7 +101,12 @@ String messageNombreMedecins(int affiches, int total) => t(
     '$affiches sur $total médecins', '$affiches من أصل $total طبيب');
 
 /// Bouton qui charge la page suivante de résultats.
-String messageAfficherPlus() => t('Afficher plus', 'عرض المزيد');
+String messageAfficherPlus() => t('Voir plus de médecins', 'عرض المزيد من الأطباء');
+
+/// Mention de paiement sous la recherche, mot pour mot comme l'accueil du site.
+String messagePaiementCabinet() => t(
+    'Paiement au cabinet — espèces ou carte Chifa. Aucun prépaiement en ligne.',
+    'الدفع في العيادة — نقدًا أو ببطاقة الشفاء. لا دفع مسبق عبر الإنترنت.');
 
 /// Échec du chargement de la page suivante de résultats (comme le site) : les médecins déjà
 /// affichés restent à l'écran et « Réessayer » recharge seulement la suite.

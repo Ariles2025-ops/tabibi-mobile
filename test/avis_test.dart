@@ -47,6 +47,13 @@ void main() {
     expect(public.deposeLe, isNull);
   });
 
+  test('Avis.fromJson lit signale : vrai seulement si l API renvoie true', () {
+    expect(Avis.fromJson({'id': 'a', 'signale': true}).signale, isTrue);
+    expect(Avis.fromJson({'id': 'a', 'signale': false}).signale, isFalse);
+    expect(Avis.fromJson({'id': 'a'}).signale, isFalse);
+    expect(Avis.fromJson({'id': 'a', 'signale': 'true'}).signale, isFalse);
+  });
+
   test('SyntheseAvis.fromJson lit la moyenne, le nombre et les derniers avis', () {
     final s = SyntheseAvis.fromJson({
       'moyenne': 4.5,
@@ -88,11 +95,17 @@ void main() {
     expect(formaterMoyenne(const SyntheseAvis(moyenne: 4.5, nombre: 12)), '4,5 / 5 (12 avis)');
     expect(formaterMoyenne(const SyntheseAvis(moyenne: 4.0, nombre: 1)), '4,0 / 5 (1 avis)');
     expect(formaterMoyenne(const SyntheseAvis(moyenne: 3.666, nombre: 3)), '3,7 / 5 (3 avis)');
-    expect(formaterMoyenne(const SyntheseAvis()), 'Aucun avis');
-    expect(formaterMoyenne(const SyntheseAvis(moyenne: null, nombre: 2)), 'Aucun avis');
-    expect(formaterMoyenne(const SyntheseAvis(moyenne: 4.5, nombre: 0)), 'Aucun avis');
+    expect(formaterMoyenne(const SyntheseAvis()), 'Aucun avis pour le moment');
+    expect(formaterMoyenne(const SyntheseAvis(moyenne: null, nombre: 2)), 'Aucun avis pour le moment');
+    expect(formaterMoyenne(const SyntheseAvis(moyenne: 4.5, nombre: 0)), 'Aucun avis pour le moment');
     expect(formaterDecimal(4.26), '4,3');
     expect(formaterDecimal(5.0), '5,0');
+  });
+
+  test("indicationNote : « Choisissez une note de 1 à 5 » tant qu'aucune note n'est choisie", () {
+    expect(indicationNote(null), 'Choisissez une note de 1 à 5');
+    expect(indicationNote(0), 'Choisissez une note de 1 à 5');
+    expect(indicationNote(4), '4 / 5');
   });
 
   test('formaterNote, libelleStatutAvis et dateAvis mettent en forme un avis', () {

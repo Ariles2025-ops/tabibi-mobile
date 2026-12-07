@@ -17,17 +17,23 @@ bool noteValide(int? note) => note != null && note >= noteMinimale && note <= no
 /// « 4,5 » : une decimale, virgule francaise.
 String formaterDecimal(double valeur) => valeur.toStringAsFixed(1).replaceAll('.', ',');
 
-/// « 4,5 / 5 (12 avis) » ; « Aucun avis » tant que la moyenne est inconnue ou qu'aucun
-/// avis n'est publie (« avis » est invariable).
+/// « 4,5 / 5 (12 avis) » ; « Aucun avis pour le moment » (comme le site) tant que la moyenne
+/// est inconnue ou qu'aucun avis n'est publie (« avis » est invariable).
 String formaterMoyenne(SyntheseAvis synthese) {
   final moyenne = synthese.moyenne;
-  if (moyenne == null || synthese.nombre <= 0) return t('Aucun avis', 'لا توجد آراء');
+  if (moyenne == null || synthese.nombre <= 0) return t('Aucun avis pour le moment', 'لا توجد آراء حاليًا');
   return t('${formaterDecimal(moyenne)} / 5 (${synthese.nombre} avis)',
       '${formaterDecimal(moyenne)} / 5 (${synthese.nombre} رأي)');
 }
 
 /// « 4 / 5 ».
 String formaterNote(int note) => '$note / 5';
+
+/// Indication sous les boutons de note, comme le site : « 4 / 5 » une fois la note choisie,
+/// sinon « Choisissez une note de 1 à 5 » (le bouton d'envoi reste inactif sans note).
+String indicationNote(int? note) => noteValide(note)
+    ? formaterNote(note!)
+    : t('Choisissez une note de 1 à 5', 'اختر تقييمًا من 1 إلى 5');
 
 /// « PUBLIE » -> « Publié », « SIGNALE » -> « Signalé », « MASQUE » -> « Masqué » ;
 /// toute autre valeur suit la mise en forme generique ([libelleStatut]).

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tabibi_mobile/i18n/langue.dart';
+import 'package:tabibi_mobile/pages/fiche_medecin_page.dart';
+import 'package:tabibi_mobile/pages/mon_profil_page.dart';
 import 'package:tabibi_mobile/services/api_service.dart';
 import 'package:tabibi_mobile/utils/avis.dart';
 import 'package:tabibi_mobile/utils/espace_pro.dart';
@@ -9,6 +11,12 @@ import 'package:tabibi_mobile/utils/profil.dart';
 
 void main() {
   tearDown(() => Langue.courante.value = Langue.francais);
+
+  test("liste d'attente : « ce praticien » / « هذا الممارس » comme le site", () {
+    expect(texteInscrit, "Vous êtes inscrit sur la liste d'attente de ce praticien.");
+    Langue.courante.value = Langue.arabe;
+    expect(texteInscrit, 'أنت مسجّل في قائمة انتظار هذا الممارس.');
+  });
 
   test('messagerie : réservée aux patients et médecins, comme le site', () {
     expect(peutUtiliserMessagerie({'PATIENT'}), isTrue);
@@ -70,6 +78,14 @@ void main() {
     expect(messageAucunMedecin(), 'لم نعثر على أي طبيب. جرّب اسمًا آخر أو ولاية أخرى.');
   });
 
+  test('« Voir plus » et mention de paiement : mêmes phrases que le site (FR et AR)', () {
+    expect(messageAfficherPlus(), 'Voir plus de médecins');
+    expect(messagePaiementCabinet(), 'Paiement au cabinet — espèces ou carte Chifa. Aucun prépaiement en ligne.');
+    Langue.courante.value = Langue.arabe;
+    expect(messageAfficherPlus(), 'عرض المزيد من الأطباء');
+    expect(messagePaiementCabinet(), 'الدفع في العيادة — نقدًا أو ببطاقة الشفاء. لا دفع مسبق عبر الإنترنت.');
+  });
+
   test('échec de la page suivante de résultats : même phrase que le site (FR et AR)', () {
     expect(messageEchecSuiteMedecins(), 'Impossible de charger la suite. Réessayez.');
     Langue.courante.value = Langue.arabe;
@@ -127,5 +143,14 @@ void main() {
   test('Téléphone invalide : même phrase que le site', () {
     expect(messageTelephoneInvalide,
         'Le téléphone doit être un numéro algérien de 9 à 10 chiffres commençant par 0 (ex. 0550123456).');
+  });
+
+  test('Profil pharmacie : téléphone obligatoire, mêmes mots que le site', () {
+    expect(textePresentationProfilPharmacie(),
+        contains('Le nom et le téléphone de la pharmacie sont obligatoires.'));
+    expect(messageTelephonePharmacieRequis, 'Indiquez le téléphone de votre pharmacie.');
+    Langue.courante.value = Langue.arabe;
+    expect(textePresentationProfilPharmacie(), contains('اسم الصيدلية ورقم هاتفها إجباريان.'));
+    expect(messageTelephonePharmacieRequis, 'أدخل رقم هاتف صيدليتك.');
   });
 }

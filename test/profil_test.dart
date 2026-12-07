@@ -159,10 +159,15 @@ void main() {
     expect(fr, contains('rendez-vous à venir sont annulés'));
     expect(fr, contains("dans l'agenda du médecin"));
     expect(fr, contains('fiche publique est retirée'));
+    expect(fr, contains('demandes Dawini, notifications'));
+    expect(fr, contains('10 ans au plus'));
+    expect(fr, contains('12 mois'));
     expect(fr, isNot(contains('rendez-vous, messages')));
     Langue.courante.value = Langue.arabe;
     final ar = texteConfirmationSuppressionCompte();
     expect(ar, contains('تُلغى مواعيدك القادمة'));
     expect(ar, contains('صفحتك العامة'));
+    expect(ar, contains('طلبات داويني والإشعارات'));
+    expect(ar, contains('10 سنوات'));
   });
 }
