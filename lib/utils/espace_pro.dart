@@ -61,8 +61,8 @@ String textePresentationProfil() => t(
 
 /// Presentation de « Mon profil » pour une pharmacie, mots du site.
 String textePresentationProfilPharmacie() => t(
-    'Le nom de votre pharmacie est montré aux patients dans vos réponses ; la wilaya sert à afficher les demandes de votre zone. Seul le nom de la pharmacie est obligatoire.',
-    'يظهر اسم صيدليتك للمرضى في ردودك ؛ وتُستعمل الولاية لعرض الطلبات الواردة من منطقتك. اسم الصيدلية وحده إجباري.');
+    'Le nom de votre pharmacie est montré aux patients dans vos réponses ; la wilaya sert à afficher les demandes de votre zone. Le nom et le téléphone de la pharmacie sont obligatoires.',
+    'يظهر اسم صيدليتك للمرضى في ردودك ؛ وتُستعمل الولاية لعرض الطلبات الواردة من منطقتك. اسم الصيدلية ورقم هاتفها إجباريان.');
 
 /// Vrai pour un compte professionnel sans role PATIENT : « Mes rendez-vous » et
 /// « Mes ordonnances » (reserves au patient) lui renverraient « Accès refusé ».
