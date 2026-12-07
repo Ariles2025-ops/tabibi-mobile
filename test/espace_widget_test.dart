@@ -102,6 +102,8 @@ class FakeEspaceApi extends ApiService {
         'id': id,
         'nomComplet': 'Dr Amina Benali',
         'specialiteSlug': 'cardiologue',
+        'specialiteFr': 'Cardiologue',
+        'wilayaFr': 'Alger',
         'wilayaCode': '16'
       };
 
@@ -1062,6 +1064,8 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('Invitation du'), findsOneWidget);
     expect(find.textContaining('2026'), findsOneWidget);
+    // Spécialité et ville du médecin sous son nom, comme le site.
+    expect(find.text('Cardiologue · Alger'), findsOneWidget);
     await tester.tap(find.text('Accepter'));
     await tester.pumpAndSettle();
     expect(api.appels, ['accepter i1']);

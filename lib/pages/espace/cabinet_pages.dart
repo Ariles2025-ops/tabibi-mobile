@@ -240,6 +240,7 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
   late final AuthService auth = widget.auth ?? session;
   List<Map<String, dynamic>> _invitations = [];
   Map<String, String> _noms = {};
+  Map<String, Map<String, dynamic>> _fiches = {};
 
   @override
   void initState() {
@@ -251,11 +252,12 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
   Future<void> recharger() async {
     final l = await chargerAvec((j) => widget.api.invitationsCabinet(j));
     if (l == null || !mounted) return;
-    final noms = await nomsMedecins(widget.api, l.map((r) => identifiant(r['medecinId'])));
+    final fiches = await fichesMedecins(widget.api, l.map((r) => identifiant(r['medecinId'])));
     if (mounted) {
       setState(() {
         _invitations = l;
-        _noms = noms;
+        _fiches = fiches;
+        _noms = nomsDepuisFiches(fiches);
       });
     }
   }
@@ -314,6 +316,10 @@ class _InvitationsCabinetPageState extends State<InvitationsCabinetPage> with Ap
                         t('${_nom(inv)} vous invite à gérer l\'agenda de son cabinet.',
                             '${_nom(inv)} يدعوك لإدارة عيادته.'),
                       ),
+                      // Specialite et ville du medecin, comme sous son nom sur le site.
+                      if (detailMedecin(_fiches[identifiant(inv['medecinId'])]).isNotEmpty)
+                        Text(detailMedecin(_fiches[identifiant(inv['medecinId'])]),
+                            style: const TextStyle(fontSize: 13, color: Colors.black54)),
                       if (_dateInvitation(inv) != null)
                         Text(
                             '${t('Invitation du', 'دعوة بتاريخ')} ${_dateInvitation(inv)}',
