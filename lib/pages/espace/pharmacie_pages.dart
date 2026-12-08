@@ -40,6 +40,10 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
   /// Lecture du profil en echec (reseau, serveur) : message et « Réessayer », comme sur le site.
   bool _profilEnErreur = false;
 
+  /// Profil charge mais sans telephone : l'API refuse alors toute reponse (400) :
+  /// comme le site, on le dit avant d'ouvrir le formulaire.
+  bool _telephoneManquant = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,11 +54,13 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
   Future<void> _initialiser() async {
     var manquant = false;
     var enErreur = false;
+    var sansTelephone = false;
     try {
       final profil = await widget.api.monProfil(auth.accessToken ?? '');
       _wilaya = wilayaParCode(profil['wilayaCode'] as String?)?.code ?? _wilaya;
       _nomPharmacie = '${profil['nomComplet'] ?? ''}'.trim();
       manquant = _nomPharmacie.isEmpty;
+      sansTelephone = !manquant && '${profil['telephone'] ?? ''}'.trim().isEmpty;
     } on ApiException catch (e) {
       // Profil absent (404) : la pharmacie le renseigne ; autre echec : « Réessayer ».
       if (e.introuvable) {
@@ -69,6 +75,7 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
     setState(() {
       _profilManquant = manquant;
       _profilEnErreur = enErreur;
+      _telephoneManquant = sansTelephone;
     });
     await recharger();
   }
@@ -83,7 +90,7 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
   /// Bandeau du profil de la pharmacie : manquant (invitation a le renseigner) ou illisible
   /// (« Réessayer »), avec les memes phrases que le site ; rien si le profil est charge.
   Widget _bandeauProfil() {
-    if (!_profilManquant && !_profilEnErreur) return const SizedBox.shrink();
+    if (!_profilManquant && !_profilEnErreur && !_telephoneManquant) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -94,8 +101,10 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
               _profilEnErreur
                   ? t("Impossible de charger le profil de votre pharmacie : vous ne pourrez pas répondre aux demandes tant qu'il n'est pas chargé.",
                       'تعذّر تحميل ملف صيدليتك: لن تتمكّن من الرد على الطلبات ما لم يُحمَّل.')
-                  : t('Renseignez le nom et la wilaya de votre pharmacie',
-                      'أدخل اسم صيدليتك وولايتها'),
+                  : _telephoneManquant
+                      ? t(messageTelephonePharmacieManquant, messageTelephonePharmacieManquantAr)
+                      : t('Renseignez le nom et la wilaya de votre pharmacie',
+                          'أدخل اسم صيدليتك وولايتها'),
               style: _profilEnErreur
                   ? theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error)
                   : theme.textTheme.titleSmall),
@@ -144,6 +153,10 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
               'ملف صيدليتك غير محمَّل: استعمل «إعادة المحاولة» أعلاه.')
           : t("Renseignez d'abord le nom de votre pharmacie dans « Mon profil ».",
               'أدخل أولًا اسم صيدليتك في «ملفي الشخصي».'));
+      return;
+    }
+    if (_telephoneManquant) {
+      message(t(messageTelephonePharmacieManquant, messageTelephonePharmacieManquantAr));
       return;
     }
     final reponse = await showDialog<_Reponse>(

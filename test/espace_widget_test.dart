@@ -55,6 +55,9 @@ class FakeEspaceApi extends ApiService {
   bool profilEnPanne = false;
   bool besoinSansNom = false;
 
+  /// Profil sans telephone (la pharmacie ne peut pas repondre tant qu'il manque).
+  bool profilSansTelephone = false;
+
   @override
   Future<Map<String, dynamic>> ficheMedecin(String token) async {
     if (routesAbsentes) throw const ApiException(404, 'absent');
@@ -160,7 +163,12 @@ class FakeEspaceApi extends ApiService {
   Future<Map<String, dynamic>> monProfil(String token) async {
     if (profilEnPanne) throw const ApiException(503, 'Service indisponible.');
     if (wilayaProfil == null) throw const ApiException(404, 'Profil non renseigné.');
-    return {'nomComplet': 'Karim Haddad', 'wilayaCode': wilayaProfil, 'langue': 'fr'};
+    return {
+      'nomComplet': 'Karim Haddad',
+      'wilayaCode': wilayaProfil,
+      'langue': 'fr',
+      'telephone': profilSansTelephone ? null : '0550123456',
+    };
   }
 
   @override
@@ -1131,6 +1139,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Impossible de charger le profil'), findsNothing);
     expect(find.text('Ventoline'), findsOneWidget); // wilaya du profil relue
+  });
+
+  testWidgets('pharmacie sans telephone : bandeau et refus avant le formulaire, comme le site', (tester) async {
+    final api = FakeEspaceApi(roles: ['PHARMACIE'])..profilSansTelephone = true;
+    await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
+    expect(find.text('Renseignez le téléphone de votre pharmacie dans votre profil.'), findsOneWidget);
+    expect(find.text('Mon profil'), findsOneWidget);
+    await tester.tap(find.text('Répondre'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prix (DA)'), findsNothing); // formulaire non ouvert
+    expect(api.appels.where((a) => a.startsWith('repondre')), isEmpty);
   });
 
   testWidgets('pharmacie au profil complet : aucun bandeau de profil', (tester) async {
