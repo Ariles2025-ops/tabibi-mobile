@@ -463,3 +463,8 @@ String telephonePatientRdv(Object? saisi, Object? repertoire) {
 /// Lien `tel:` d'un numero (espaces, points, tirets et parentheses retires), comme le site.
 Uri lienTelephone(String numero) =>
     Uri(scheme: 'tel', path: numero.replaceAll(RegExp(r'[\s.\-()]'), ''));
+
+/// Pharmacie dont le profil n'a pas de telephone : l'API refuse toute reponse (400), le site le dit
+/// avant d'ouvrir le formulaire (« Renseignez le téléphone de votre pharmacie dans votre profil »).
+const String messageTelephonePharmacieManquant = 'Renseignez le téléphone de votre pharmacie dans votre profil.';
+const String messageTelephonePharmacieManquantAr = 'أدخل رقم هاتف صيدليتك في ملفك الشخصي.';
