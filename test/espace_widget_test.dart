@@ -507,6 +507,22 @@ void main() {
     expect(find.byType(CreneauxPage), findsOneWidget);
   });
 
+  testWidgets("agenda sans rendez-vous à venir : « À venir » le dit et propose d'ouvrir des créneaux",
+      (tester) async {
+    await afficher(
+        tester,
+        AgendaPage(
+            api: _AgendaPasseApi(),
+            auth: SessionTest(),
+            maintenant: () => DateTime.utc(2026, 12, 3, 9)));
+    expect(find.text('À venir'), findsOneWidget);
+    expect(find.text('Aucun rendez-vous à venir.'), findsOneWidget);
+    expect(find.text('Passés'), findsOneWidget);
+    await tester.tap(find.text('Ouvrir des créneaux'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CreneauxPage), findsOneWidget);
+  });
+
   testWidgets("l'agenda du médecin propose « Rédiger une ordonnance » avec patient et rendez-vous préremplis",
       (tester) async {
     final api = FakeEspaceApi(roles: ['MEDECIN']);
@@ -1558,6 +1574,16 @@ class _AgendaVideApi extends FakeEspaceApi {
 
   @override
   Future<List<Map<String, dynamic>>> agendaMedecin(String token) async => [];
+}
+
+/// Agenda qui ne contient qu'un rendez-vous passé.
+class _AgendaPasseApi extends FakeEspaceApi {
+  _AgendaPasseApi() : super(roles: ['MEDECIN']);
+
+  @override
+  Future<List<Map<String, dynamic>>> agendaMedecin(String token) async => [
+        {'id': 'p1', 'statut': 'HONORE', 'debut': '2026-11-01T10:00:00Z', 'patientId': patientId},
+      ];
 }
 
 class _AgendaDatesApi extends FakeEspaceApi {

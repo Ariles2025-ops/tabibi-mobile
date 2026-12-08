@@ -266,6 +266,11 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
     final entrees = <Object>[
       if (c.aujourdhui.isNotEmpty) ...[t("Aujourd'hui", 'اليوم'), ...c.aujourdhui],
       if (c.aVenir.isNotEmpty) ...[t('À venir', 'القادمة'), ...c.aVenir],
+      // Comme le site : seulement des rendez-vous passés -> « À venir » le dit au lieu de disparaître.
+      if (c.aujourdhui.isEmpty && c.aVenir.isEmpty) ...[
+        t('À venir', 'القادمة'),
+        const _AucunAVenir(),
+      ],
       if (c.passes.isNotEmpty) ...[t('Passés', 'السابقة'), ...c.passes],
     ];
     return RefreshIndicator(
@@ -274,6 +279,7 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
         itemCount: entrees.length,
         itemBuilder: (_, i) {
           final e = entrees[i];
+          if (e is _AucunAVenir) return _aucunAVenir();
           if (e is String) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -283,6 +289,26 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
           return _ligne(e as Map<String, dynamic>);
         },
       ),
+    );
+  }
+
+  /// Phrase du site selon le cabinet (médecin ou secrétaire) ; le médecin peut ouvrir des créneaux.
+  Widget _aucunAVenir() {
+    final secretaire = widget.cabinet.parSecretaire;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text(secretaire
+            ? t('Aucun rendez-vous à venir dans cet agenda.', 'لا توجد مواعيد قادمة في هذا الجدول.')
+            : t('Aucun rendez-vous à venir.', 'لا توجد مواعيد قادمة.')),
+        if (!secretaire)
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) =>
+                    CreneauxPage(cabinet: widget.cabinet, api: widget.api, auth: auth))),
+            child: Text(t('Ouvrir des créneaux', 'فتح مواعيد')),
+          ),
+      ]),
     );
   }
 
@@ -337,4 +363,9 @@ class _AgendaPageState extends State<AgendaPage> with AppelsEspace {
           : null,
     );
   }
+}
+
+/// Marqueur de la ligne « Aucun rendez-vous à venir » dans la liste de l'agenda.
+class _AucunAVenir {
+  const _AucunAVenir();
 }
