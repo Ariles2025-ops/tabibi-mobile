@@ -284,3 +284,9 @@
 - Le bouton de messagerie de la fiche s'appelait « Ouvrir une conversation » / « بدء محادثة » dans l'appli
   et « Écrire au médecin » / « مراسلة الطبيب » sur le site : même libellé des deux côtés, et « Ouverture… »
   pendant l'ouverture, comme le site. Tests (`widget_test.dart`, `refonte_test.dart`) mis à jour.
+
+## Espace secrétaire : phrase d'introduction des cabinets (comme le site)
+- « Agenda du cabinet » (`CabinetsPage`) n'expliquait pas à quoi sert le choix du cabinet ni qui prévient le
+  patient d'une annulation ; le site (« Espace secrétaire ») le dit en tête de page, en français et en arabe.
+  Même phrase des deux côtés (`introCabinetsSecretaire`), y compris quand aucun cabinet n'est encore rattaché.
+- Tests : `test/espace_widget_test.dart`.
