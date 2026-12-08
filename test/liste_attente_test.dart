@@ -62,4 +62,11 @@ void main() {
     expect(titreListeAttente(aucunCreneau: false), 'لا يناسبك أي موعد؟');
     expect(texteVoirMesListesAttente, 'عرض قوائم انتظاري');
   });
+
+  test('la section de réservation de la fiche porte le titre du site (FR et AR)', () {
+    addTearDown(() => Langue.courante.value = Langue.francais);
+    expect(titrePriseRendezVous, 'Prendre rendez-vous');
+    Langue.courante.value = Langue.arabe;
+    expect(titrePriseRendezVous, 'احجز موعدًا');
+  });
 }
