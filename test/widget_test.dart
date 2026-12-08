@@ -1553,6 +1553,18 @@ void main() {
     expect(find.text('Votre rendez-vous est enregistré dès la réservation.'), findsOneWidget);
   });
 
+  testWidgets('la fiche medecin titre la reservation « Prendre rendez-vous », comme le site',
+      (tester) async {
+    surfaceHaute(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: FicheMedecinPage(medecinId: FakeApiService.medecinDemo, api: FakeApiService()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Prendre rendez-vous'), findsOneWidget);
+    expect(find.text('Créneaux disponibles'), findsNothing);
+  });
+
   testWidgets('la fiche medecin sans informations pratiques masque les lignes vides',
       (tester) async {
     surfaceHaute(tester);

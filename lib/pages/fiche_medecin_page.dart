@@ -79,6 +79,9 @@ String titreListeAttente({required bool aucunCreneau}) => aucunCreneau
     ? t('Aucun créneau ne vous est proposé ?', 'لا توجد مواعيد مقترحة لك؟')
     : t('Aucun créneau ne vous convient ?', 'لا يناسبك أي موعد؟');
 
+/// Titre de la section de réservation, comme le site (« Prendre rendez-vous » / « احجز موعدًا »).
+String get titrePriseRendezVous => t('Prendre rendez-vous', 'احجز موعدًا');
+
 /// Lien affiche une fois inscrit, vers « Mes listes d'attente » (comme le site).
 String get texteVoirMesListesAttente =>
     t("Voir mes listes d'attente", 'عرض قوائم انتظاري');
@@ -574,7 +577,7 @@ class _FicheMedecinPageState extends State<FicheMedecinPage> {
             ]),
           )
         else ...[
-        Text(t('Créneaux disponibles', 'المواعيد المتاحة'),
+        Text(titrePriseRendezVous,
             style: texte.titleMedium),
         if (texteProchaineDisponibilite(_creneaux) case final prochaine?) ...[
           const SizedBox(height: 4),
