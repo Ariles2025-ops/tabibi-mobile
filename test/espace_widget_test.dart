@@ -1025,6 +1025,9 @@ void main() {
     expect(find.text('Dr Amina Benali'), findsOneWidget);
     expect(find.text('Agenda'), findsOneWidget);
     expect(find.text('Créneaux'), findsOneWidget);
+    // Phrase d'introduction du site : à quoi sert le cabinet choisi, qui prévient le patient.
+    expect(find.textContaining('Choisissez le cabinet pour lequel vous intervenez'), findsOneWidget);
+    expect(find.textContaining('prévenez-le vous-même'), findsOneWidget);
   });
 
   testWidgets('secretaire : un 403 dit la meme chose que le site (page reservee, cabinet non rattache)',
@@ -1053,6 +1056,7 @@ void main() {
   testWidgets('sans cabinet ni patient, les textes vides sont ceux du site', (tester) async {
     await afficher(tester, CabinetsPage(api: FakeEspaceVide(), auth: SessionTest()));
     expect(find.text('Agenda du cabinet'), findsOneWidget);
+    expect(find.textContaining('Choisissez le cabinet pour lequel vous intervenez'), findsOneWidget);
     expect(
         find.text('Aucun médecin ne vous a encore rattachée à son cabinet. '
             "Communiquez-lui l'adresse e-mail de votre compte Ndawik."),

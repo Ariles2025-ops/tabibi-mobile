@@ -126,6 +126,12 @@ class _ListeAttenteMedecinPageState extends State<ListeAttenteMedecinPage> with 
       DateTime.tryParse('${ins['inscritLe']}') ?? DateTime.utc(9999);
 }
 
+/// Phrase d'introduction de l'espace secrétaire, la même que sur le site : à quoi sert le choix du
+/// cabinet, et qui prévient le patient d'une annulation.
+String introCabinetsSecretaire() => t(
+    'Choisissez le cabinet pour lequel vous intervenez : vous consultez son agenda, ouvrez des créneaux et marquez les rendez-vous honorés ou annulés. Le patient ayant un compte est prévenu de chaque annulation ; pour un rendez-vous pris par téléphone (📞), prévenez-le vous-même.',
+    'اختاري العيادة التي تعملين لديها: يمكنك الاطلاع على مواعيدها وفتح مواعيد جديدة وتسجيل المواعيد المنجَزة أو الملغاة. يتم إعلام المريض صاحب الحساب بكل إلغاء؛ أما الموعد المحجوز عبر الهاتف (📞) فأعلميه بنفسك.');
+
 /// Cabinets de la secretaire connectee : pour chacun, l'agenda et les creneaux du medecin.
 class CabinetsPage extends StatefulWidget {
   const CabinetsPage({super.key, this.api = const ApiService(), this.auth});
@@ -177,13 +183,23 @@ class _CabinetsPageState extends State<CabinetsPage> with AppelsEspace {
     return Scaffold(
       appBar: AppBar(title: Text(t('Agenda du cabinet', 'مواعيد العيادة')), actions: actionsActualiser()),
       body: corps(t('Connectez-vous pour gérer vos cabinets.', 'سجّل الدخول لإدارة العيادات.'), () {
+        final intro = Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Text(introCabinetsSecretaire(), style: Theme.of(context).textTheme.bodyMedium),
+        );
         if (_cabinets.isEmpty) {
-          return VueVide(t('Aucun médecin ne vous a encore rattachée à son cabinet. Communiquez-lui l\'adresse e-mail de votre compte Ndawik.',
-              'لم يربطك أي طبيب بعيادته بعد. أعطيه عنوان البريد الإلكتروني لحسابك في نداويك.'));
+          return ListView(children: [
+            intro,
+            VueVide(t('Aucun médecin ne vous a encore rattachée à son cabinet. Communiquez-lui l\'adresse e-mail de votre compte Ndawik.',
+                'لم يربطك أي طبيب بعيادته بعد. أعطيه عنوان البريد الإلكتروني لحسابك في نداويك.')),
+          ]);
         }
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(introCabinetsSecretaire(), style: Theme.of(context).textTheme.bodyMedium)),
             for (final r in _cabinets) _carte(identifiant(r['medecinId'])),
           ],
         );
