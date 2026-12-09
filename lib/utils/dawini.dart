@@ -102,3 +102,8 @@ String get exemplePrecisionDawini => t('Ex. Boîte de 14 comprimés', 'مثال:
 
 /// Mention sous le formulaire de demande, comme le site.
 String get champsObligatoiresDawini => t('* Champs obligatoires.', '* حقول إلزامية.');
+
+/// Phrase d'introduction de la page des demandes de medicaments d'une pharmacie, mot pour mot comme le site.
+String get introDemandesPharmacie => t(
+    "Demandes de médicaments publiées par les patients de votre wilaya. Répondez en indiquant la disponibilité, le prix et vos précisions : le patient est prévenu, sans que son identité vous soit communiquée.",
+    'طلبات الأدوية التي نشرها مرضى ولايتك. ردّ بتحديد التوفّر والسعر وما تريد إضافته: يُبلَّغ المريض دون أن تُكشف لك هويته.');

@@ -189,6 +189,9 @@ class _BesoinsPharmaciePageState extends State<BesoinsPharmaciePage> with Appels
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Phrase d'introduction du site : ce que voit la pharmacie et ce qu'elle ne sait pas du patient.
+            Text(introDemandesPharmacie, key: const Key('intro-demandes-pharmacie')),
+            const SizedBox(height: 12),
             _bandeauProfil(),
             ChampWilaya(
               valeur: _wilaya,
@@ -289,7 +292,10 @@ class _DialogueReponseState extends State<_DialogueReponse> {
           ],
           TextField(
             controller: _commentaire,
-            decoration: InputDecoration(labelText: t('Commentaire', 'تعليق')),
+            decoration: InputDecoration(
+              labelText: t('Commentaire', 'تعليق'),
+              hintText: t('Ex. Disponible jusqu’à 19 h', 'مثال: متوفر حتى الساعة 19'),
+            ),
           ),
         ]),
       ),

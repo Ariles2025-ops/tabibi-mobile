@@ -1127,6 +1127,9 @@ void main() {
     await afficher(tester, BesoinsPharmaciePage(api: api, auth: SessionTest()));
     expect(api.appels, ['besoins 16']);
     expect(find.text('Demandes de médicaments'), findsOneWidget); // même titre que sur le site
+    // Phrase d'introduction du site : le patient est prévenu sans que son identité soit communiquée.
+    expect(find.byKey(const Key('intro-demandes-pharmacie')), findsOneWidget);
+    expect(find.textContaining('sans que son identité vous soit communiquée'), findsOneWidget);
     expect(find.text('16 - Alger'), findsOneWidget);
     expect(find.text('Ventoline'), findsOneWidget);
     // Lieu, date et nombre de réponses, comme sur le site.
@@ -1134,6 +1137,7 @@ void main() {
         findsOneWidget);
     await tester.tap(find.text('Répondre'));
     await tester.pumpAndSettle();
+    expect(find.text('Ex. Disponible jusqu’à 19 h'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Prix (DA)'), '850');
     await tester.tap(find.text('Envoyer'));
     await tester.pumpAndSettle();
