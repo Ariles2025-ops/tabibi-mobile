@@ -297,3 +297,9 @@
   phrases des deux côtés, en français et en arabe (`introCreneauxMedecin`, `introSemaineType`,
   `introAvisMedecin`, `introMaFiche`). Les créneaux de la secrétaire gardent leur propre introduction.
 - Tests : `test/espace_widget_test.dart`.
+
+## Mes rendez-vous : phrase d'introduction, comme le site
+- Le site ouvre « Mes rendez-vous » par « Retrouvez vos consultations à venir et votre historique. »
+  (اطّلع على استشاراتك القادمة وسجلّ مواعيدك.) ; l'appli n'avait que les titres de section. Même phrase
+  (`introMesRendezVous`), en tête de liste et au-dessus du message « Aucun rendez-vous pour le moment ».
+- Tests : `test/rendez_vous_test.dart`, `test/widget_test.dart`.
