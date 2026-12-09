@@ -1353,6 +1353,8 @@ void main() {
     await tester.tap(find.text('Supprimer mon compte'));
     await tester.pumpAndSettle();
     expect(find.textContaining("vos rendez-vous à venir sont annulés. Les ordonnances"), findsOneWidget);
+    // Comme la page Mon compte du site : « En savoir plus » dans la confirmation.
+    expect(find.text('En savoir plus'), findsOneWidget);
     await tester.tap(find.text('Oui, supprimer définitivement'));
     await tester.pumpAndSettle();
     expect(api.appels, ['supprimer']);

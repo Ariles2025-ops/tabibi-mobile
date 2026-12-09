@@ -20,6 +20,14 @@ class LiensLegaux extends StatelessWidget {
   static Uri aPropos() =>
       Uri.parse(Langue.estArabe ? 'https://ndawik.com/ar/a-propos' : 'https://ndawik.com/a-propos');
 
+  /// Page publique « Supprimer mon compte » du site (« En savoir plus » de sa page Mon compte),
+  /// dans la langue de l'interface.
+  static Uri suppressionCompte() => Uri.parse(
+      Langue.estArabe ? 'https://ndawik.com/ar/supprimer-mon-compte' : 'https://ndawik.com/supprimer-mon-compte');
+
+  /// Ouvre [lien] dans le navigateur (utilisé aussi par les boutons « En savoir plus »).
+  static Future<bool> ouvrir(Uri lien) => launchUrl(lien, mode: LaunchMode.externalApplication);
+
   /// Contact, identique au pied de page du site.
   static final Uri contact = Uri.parse('mailto:contact@ndawik.com');
 

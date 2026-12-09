@@ -240,7 +240,20 @@ class _MonProfilPageState extends State<MonProfilPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t('Supprimer mon compte ?', 'حذف حسابي؟')),
-        content: SingleChildScrollView(child: Text(texteConfirmationSuppressionCompte())),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(texteConfirmationSuppressionCompte()),
+              // Comme la page Mon compte du site : « En savoir plus » mene a la page de suppression.
+              TextButton(
+                onPressed: () => LiensLegaux.ouvrir(LiensLegaux.suppressionCompte()),
+                child: Text(t('En savoir plus', 'اعرف المزيد')),
+              ),
+            ],
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
