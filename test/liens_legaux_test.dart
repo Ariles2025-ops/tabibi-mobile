@@ -26,6 +26,12 @@ void main() {
     expect(LiensLegaux.aPropos().toString(), 'https://ndawik.com/ar/a-propos');
   });
 
+  test('« En savoir plus » de la suppression de compte mène à la page du site, dans la langue', () {
+    expect(LiensLegaux.suppressionCompte().toString(), 'https://ndawik.com/supprimer-mon-compte');
+    Langue.courante.value = Langue.arabe;
+    expect(LiensLegaux.suppressionCompte().toString(), 'https://ndawik.com/ar/supprimer-mon-compte');
+  });
+
   testWidgets('la politique de confidentialite est visible avant connexion (FR et AR)', (tester) async {
     for (final langue in [Langue.francais, Langue.arabe]) {
       Langue.courante.value = langue;
