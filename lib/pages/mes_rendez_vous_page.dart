@@ -329,6 +329,8 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(introMesRendezVous(), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
             Text(
               t("Aucun rendez-vous pour le moment. Trouvez un praticien depuis l'accueil et réservez en quelques secondes.",
                   'لا توجد مواعيد حاليًا. ابحث عن ممارس من الصفحة الرئيسية واحجز في ثوانٍ.'),
@@ -347,6 +349,7 @@ class _MesRendezVousPageState extends State<MesRendezVousPage> {
     }
     final classes = classerRendezVous(_rdvs);
     final lignes = <Widget>[
+      Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(introMesRendezVous())),
       _enTete(t('À venir', 'القادمة'), classes.aVenir.length),
       if (classes.aVenir.isEmpty)
         Padding(

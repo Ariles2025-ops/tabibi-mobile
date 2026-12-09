@@ -903,6 +903,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Aucun rendez-vous pour le moment.'), findsOneWidget);
     expect(find.textContaining('Trouvez un praticien'), findsOneWidget);
+    // Phrase d'introduction du site, aussi quand la liste est vide.
+    expect(find.text('Retrouvez vos consultations à venir et votre historique.'), findsOneWidget);
 
     await tester.pumpWidget(MaterialApp(
       home: MesOrdonnancesPage(api: const FakeApiServiceVide(), auth: sessionConnectee()),

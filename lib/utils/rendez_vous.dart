@@ -117,3 +117,7 @@ String messageRendezVousAnnuleCabinet(Object? debut, {required bool patientPreve
     '$ar: الموعد متاح من جديد${patientPrevenu ? ' وتم إعلام المريض' : ''}.',
   );
 }
+
+/// Phrase d'introduction de « Mes rendez-vous », la même que sur le site.
+String introMesRendezVous() => t('Retrouvez vos consultations à venir et votre historique.',
+    'اطّلع على استشاراتك القادمة وسجلّ مواعيدك.');

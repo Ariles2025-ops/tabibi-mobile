@@ -90,4 +90,10 @@ void main() {
     expect(messageDeplacementRefuse('هذا الموعد يتداخل مع موعد آخر لديك.'),
         'هذا الموعد يتداخل مع موعد آخر لديك.');
   });
+
+  test("phrase d'introduction de « Mes rendez-vous » : la même que sur le site, en français et en arabe", () {
+    expect(introMesRendezVous(), 'Retrouvez vos consultations à venir et votre historique.');
+    Langue.courante.value = Langue.arabe;
+    expect(introMesRendezVous(), 'اطّلع على استشاراتك القادمة وسجلّ مواعيدك.');
+  });
 }
