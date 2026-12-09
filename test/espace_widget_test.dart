@@ -706,6 +706,8 @@ void main() {
     expect(find.text('30 min · Libre'), findsOneWidget);
     expect(find.text('30 min · Réservé'), findsOneWidget);
     expect(find.byTooltip('Supprimer'), findsOneWidget);
+    // Phrase d'introduction du site (« Disponibilités »).
+    expect(find.byKey(const Key('intro-creneaux-medecin')), findsOneWidget);
 
     await tester.tap(find.byTooltip('Supprimer'));
     await tester.pumpAndSettle();
@@ -747,6 +749,8 @@ void main() {
     await afficher(tester, CreneauxPage(api: api, auth: SessionTest()));
     await tester.tap(find.text('Semaine type'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('intro-semaine-type')), findsOneWidget);
+    expect(find.textContaining('Cochez les jours de consultation'), findsOneWidget);
     await tester.tap(find.text('Créer les créneaux'));
     await tester.pumpAndSettle();
     expect(api.appels.last, 'semaine [LUNDI, MARDI, MERCREDI, JEUDI, DIMANCHE] 4');
@@ -817,6 +821,7 @@ void main() {
     final api = FakeEspaceApi(roles: ['MEDECIN']);
     await afficher(tester, MaFichePage(api: api, auth: SessionTest()));
     expect(find.text('Rue 1'), findsOneWidget);
+    expect(find.textContaining("sont modifiés par l'équipe Ndawik"), findsOneWidget);
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
     expect(api.appels.last, 'fiche Rue 1 [fr, ar]');
@@ -833,6 +838,7 @@ void main() {
     await afficher(tester, AvisMedecinPage(api: api, auth: SessionTest()));
     expect(api.appels.first, 'avis $patientId');
     expect(find.textContaining('4,5 / 5 (2 avis)'), findsOneWidget);
+    expect(find.textContaining('Avis publiés sur votre fiche, anonymes'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Très bien')).dy,
         lessThan(tester.getTopLeft(find.text('Ancien avis')).dy));
     await tester.tap(find.text('Signaler').first);

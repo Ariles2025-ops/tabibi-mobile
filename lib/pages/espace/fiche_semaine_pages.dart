@@ -150,6 +150,9 @@ class _SemaineTypePageState extends State<SemaineTypePage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text(introSemaineType,
+              key: const Key('intro-semaine-type'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
           Text(t('Jours', 'الأيام'), style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(
@@ -338,10 +341,8 @@ class _MaFichePageState extends State<MaFichePage> with AppelsEspace {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(
-                t('Le nom, la spécialité et la wilaya ne se modifient pas ici.',
-                    'لا يمكن تعديل الاسم والتخصص والولاية من هنا.'),
-                style: Theme.of(context).textTheme.bodySmall),
+            Text(introMaFiche,
+                key: const Key('intro-ma-fiche'), style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),
             _champ(_adresse, t('Adresse', 'العنوان'), Icons.place_outlined, maxAdresse),
             _champ(_telephone, t('Téléphone du cabinet', 'هاتف العيادة'), Icons.phone_outlined, 20,

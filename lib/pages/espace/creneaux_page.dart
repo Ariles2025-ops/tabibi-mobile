@@ -141,6 +141,12 @@ class _CreneauxPageState extends State<CreneauxPage> with AppelsEspace {
   Widget _contenu() {
     return Column(
       children: [
+        // Phrase d'introduction du site pour le medecin (la secretaire a la sienne sur la page des cabinets).
+        if (!widget.cabinet.parSecretaire)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(introCreneauxMedecin, key: const Key('intro-creneaux-medecin')),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Wrap(
