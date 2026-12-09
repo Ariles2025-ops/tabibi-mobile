@@ -468,3 +468,23 @@ Uri lienTelephone(String numero) =>
 /// avant d'ouvrir le formulaire (« Renseignez le téléphone de votre pharmacie dans votre profil »).
 const String messageTelephonePharmacieManquant = 'Renseignez le téléphone de votre pharmacie dans votre profil.';
 const String messageTelephonePharmacieManquantAr = 'أدخل رقم هاتف صيدليتك في ملفك الشخصي.';
+
+/// Phrase d'introduction des creneaux d'un medecin, mot pour mot comme le site (« Disponibilites »).
+String get introCreneauxMedecin => t(
+    'Ouvrez des créneaux de consultation : les patients pourront les réserver depuis votre fiche.',
+    'افتح مواعيد للاستشارة: يستطيع المرضى حجزها من صفحتك.');
+
+/// Phrase d'introduction de la semaine type, mot pour mot comme le site.
+String get introSemaineType => t(
+    'Cochez les jours de consultation : les créneaux sont créés chaque semaine sur la période choisie. Les horaires déjà passés et les créneaux déjà ouverts à ce moment sont ignorés.',
+    'اختر أيام الاستشارة: تُنشأ المواعيد كل أسبوع خلال المدة المحددة. تُتجاهل الأوقات التي مضت والمواعيد المفتوحة أصلًا في الوقت نفسه.');
+
+/// Phrase d'introduction des avis recus par le medecin, mot pour mot comme le site.
+String get introAvisMedecin => t(
+    "Avis publiés sur votre fiche, anonymes. Un avis signalé reste visible jusqu'à la décision de l'équipe Ndawik.",
+    'آراء منشورة على صفحتك، بدون ذكر الأسماء. يبقى الرأي المُبلَّغ عنه ظاهرًا حتى قرار فريق نداويك.');
+
+/// Rappel de la fiche du medecin, comme le site : qui modifie le nom, la specialite et la wilaya.
+String get introMaFiche => t(
+    "Ces informations s'affichent sur votre fiche publique. Votre nom, votre spécialité et votre wilaya sont modifiés par l'équipe Ndawik.",
+    'تظهر هذه المعلومات في صفحتك العامة. يتم تعديل الاسم والتخصص والولاية من طرف فريق نداويك.');

@@ -8,6 +8,7 @@ import '../../services/auth_service.dart';
 import '../../services/session.dart';
 import '../../utils/avis.dart';
 import '../../utils/dates.dart';
+import '../../utils/espace_pro.dart';
 import 'outils_espace.dart';
 
 /// Avis des patients recus par le medecin connecte, comme « Avis des patients » du site :
@@ -93,14 +94,22 @@ class _AvisMedecinPageState extends State<AvisMedecinPage> with AppelsEspace {
       appBar: AppBar(
           title: Text(t('Avis des patients', 'آراء المرضى')), actions: actionsActualiser()),
       body: corps(t('Connectez-vous pour voir vos avis.', 'سجّل الدخول لعرض آرائك.'), () {
+        final intro = Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Text(introAvisMedecin, key: const Key('intro-avis-medecin')),
+        );
         if (_synthese.avis.isEmpty) {
-          return VueVide(t("Aucun avis publié sur votre fiche pour l'instant.",
-              'لا توجد آراء منشورة على صفحتك حاليًا.'));
+          return ListView(children: [
+            intro,
+            VueVide(t("Aucun avis publié sur votre fiche pour l'instant.",
+                'لا توجد آراء منشورة على صفحتك حاليًا.')),
+          ]);
         }
         final avis = trierParDateRecente(_synthese.avis, (a) => a.deposeLe);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(introAvisMedecin, key: const Key('intro-avis-medecin'))),
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(formaterMoyenne(_synthese),

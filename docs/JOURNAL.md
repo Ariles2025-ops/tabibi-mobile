@@ -290,3 +290,10 @@
   patient d'une annulation ; le site (« Espace secrétaire ») le dit en tête de page, en français et en arabe.
   Même phrase des deux côtés (`introCabinetsSecretaire`), y compris quand aucun cabinet n'est encore rattaché.
 - Tests : `test/espace_widget_test.dart`.
+
+## Espace médecin : phrases d'introduction des créneaux, de la semaine type, des avis et de la fiche (comme le site)
+- Le site explique chaque écran en tête de page ; l'appli n'avait rien (créneaux, semaine type, avis des patients)
+  ou une phrase moins utile (« Ma fiche » : « ne se modifient pas ici » sans dire qui les modifie). Mêmes
+  phrases des deux côtés, en français et en arabe (`introCreneauxMedecin`, `introSemaineType`,
+  `introAvisMedecin`, `introMaFiche`). Les créneaux de la secrétaire gardent leur propre introduction.
+- Tests : `test/espace_widget_test.dart`.
