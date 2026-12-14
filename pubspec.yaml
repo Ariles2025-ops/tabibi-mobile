@@ -11,7 +11,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:          # textes Material en francais et en arabe, sens RTL
     sdk: flutter
-  http: ^1.2.2
+  http: ^1.7.0
   flutter_appauth: ^8.0.0        # OAuth2/OIDC (Keycloak) natif iOS + Android
   flutter_secure_storage: ^9.2.2 # stockage sur du jeton
   url_launcher: ^6.3.0
