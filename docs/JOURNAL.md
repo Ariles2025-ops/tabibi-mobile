@@ -303,3 +303,9 @@
   (اطّلع على استشاراتك القادمة وسجلّ مواعيدك.) ; l'appli n'avait que les titres de section. Même phrase
   (`introMesRendezVous`), en tête de liste et au-dessus du message « Aucun rendez-vous pour le moment ».
 - Tests : `test/rendez_vous_test.dart`, `test/widget_test.dart`.
+
+## Messagerie vide : « Trouver un praticien » pour le patient, rien de superflu pour le médecin (comme le site)
+- Sur le site, la liste vide de la messagerie propose « Trouver un praticien » à un patient et masque le conseil
+  « écrivez à un médecin depuis sa fiche » à un médecin. L'appli affichait le conseil à tous, sans bouton.
+  `MesConversationsPage` prend `onTrouverPraticien` et `estMedecin` (passés par « Mon compte »).
+- Tests : `test/widget_test.dart`, `test/messagerie_test.dart` (non exécutés ici : Flutter absent de l'environnement).

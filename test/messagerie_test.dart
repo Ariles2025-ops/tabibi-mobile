@@ -156,5 +156,7 @@ void main() {
     final fr = texteAucuneConversation();
     expect(fr, contains('une fois un rendez-vous pris'));
     expect(fr, isNot(contains('Ouvrez-en une')));
+    // Un médecin n'a pas ce conseil (le site le lui masque).
+    expect(texteAucuneConversation(medecin: true), 'Aucune conversation pour le moment.');
   });
 }

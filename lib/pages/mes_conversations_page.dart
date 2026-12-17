@@ -40,7 +40,19 @@ Future<String?> titrePourMedecin(
 /// et son identifiant abrege si sa fiche est indisponible), date du dernier message et
 /// pastille « n non lus » ; un toucher ouvre le fil de messages.
 class MesConversationsPage extends StatefulWidget {
-  const MesConversationsPage({super.key, this.api = const ApiService(), this.auth});
+  const MesConversationsPage(
+      {super.key,
+      this.api = const ApiService(),
+      this.auth,
+      this.onTrouverPraticien,
+      this.estMedecin = false});
+
+  /// « Trouver un praticien » (comme le site) dans la liste vide d'un patient : ramene a la
+  /// recherche. Sans lui, pas de bouton.
+  final VoidCallback? onTrouverPraticien;
+
+  /// Compte medecin : la liste vide ne lui conseille pas d'ecrire a un medecin (comme le site).
+  final bool estMedecin;
 
   final ApiService api;
 
@@ -194,10 +206,19 @@ class _MesConversationsPageState extends State<MesConversationsPage> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            texteAucuneConversation(),
-            textAlign: TextAlign.center,
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+              texteAucuneConversation(medecin: widget.estMedecin),
+              textAlign: TextAlign.center,
+            ),
+            if (!widget.estMedecin && widget.onTrouverPraticien != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: widget.onTrouverPraticien,
+                child: Text(t('Trouver un praticien', 'ابحث عن ممارس')),
+              ),
+            ],
+          ]),
         ),
       );
     }
