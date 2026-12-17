@@ -130,7 +130,17 @@ class _ComptePageState extends State<ComptePage> {
               // Comme le site : la messagerie est reservee aux patients et aux medecins.
               if (peutUtiliserMessagerie(roles))
                 _Entree(Icons.chat_bubble_outline, t('Messagerie', 'الرسائل'),
-                    () => _ouvrir(MesConversationsPage(api: api, auth: _auth))),
+                    () => _ouvrir(MesConversationsPage(
+                          api: api,
+                          auth: _auth,
+                          estMedecin: roles.contains('MEDECIN'),
+                          onTrouverPraticien: widget.onTrouverPraticien == null
+                              ? null
+                              : () {
+                                  Navigator.of(context).popUntil((r) => r.isFirst);
+                                  widget.onTrouverPraticien!();
+                                },
+                        ))),
               _Entree(
                 Icons.videocam_outlined,
                 visioActive

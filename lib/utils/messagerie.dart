@@ -62,7 +62,10 @@ List<Conversation> trierParActivite(List<Conversation> conversations) {
 }
 
 /// Texte de la liste vide, comme le site : la messagerie s'ouvre depuis la fiche d'un médecin
-/// seulement une fois un rendez-vous pris (sinon l'API répond 403).
-String texteAucuneConversation() => t(
-    'Aucune conversation pour le moment. Vous pouvez écrire à un médecin depuis sa fiche, une fois un rendez-vous pris.',
-    'لا توجد محادثات حاليًا. يمكنك مراسلة طبيب من صفحته بعد حجز موعد.');
+/// seulement une fois un rendez-vous pris (sinon l'API répond 403). Un médecin ([medecin]) ne
+/// reçoit pas ce conseil, qui ne le concerne pas (le site le lui masque).
+String texteAucuneConversation({bool medecin = false}) => medecin
+    ? t('Aucune conversation pour le moment.', 'لا توجد محادثات حاليًا.')
+    : t(
+        'Aucune conversation pour le moment. Vous pouvez écrire à un médecin depuis sa fiche, une fois un rendez-vous pris.',
+        'لا توجد محادثات حاليًا. يمكنك مراسلة طبيب من صفحته بعد حجز موعد.');

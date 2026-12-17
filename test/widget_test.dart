@@ -479,6 +479,14 @@ class FakeApiService extends ApiService {
       };
 }
 
+/// Variante sans aucune conversation (liste vide).
+class FakeApiServiceSansConversation extends FakeApiService {
+  const FakeApiServiceSansConversation();
+
+  @override
+  Future<List<Map<String, dynamic>>> mesConversations(String token) async => [];
+}
+
 /// Variante sans aucune notification (etat vide).
 class FakeApiServiceSansNotification extends FakeApiService {
   const FakeApiServiceSansNotification();
@@ -1305,6 +1313,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Karim Haddad'), findsOneWidget); // titre du fil
     expect(find.text('Dr Amina Benali'), findsNothing);
+  });
+
+  testWidgets(
+      'mes conversations vide : le patient a « Trouver un praticien », le médecin ni le bouton '
+      'ni le conseil (comme le site)', (tester) async {
+    var retours = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: MesConversationsPage(
+        api: const FakeApiServiceSansConversation(),
+        auth: sessionConnectee(),
+        onTrouverPraticien: () => retours++,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('une fois un rendez-vous pris'), findsOneWidget);
+    await tester.tap(find.text('Trouver un praticien'));
+    expect(retours, 1);
+
+    await tester.pumpWidget(MaterialApp(
+      home: MesConversationsPage(
+        api: const FakeApiServiceSansConversation(),
+        auth: sessionConnectee(),
+        estMedecin: true,
+        onTrouverPraticien: () => retours++,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune conversation pour le moment.'), findsOneWidget);
+    expect(find.text('Trouver un praticien'), findsNothing);
   });
 
   testWidgets(
